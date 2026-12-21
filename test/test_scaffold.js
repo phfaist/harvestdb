@@ -11,7 +11,7 @@ test('the site has a listing and a page for each harvest', async (t) => {
     t.after( () => fs.rm(root_dir, { recursive: true }) );
     await fs.writeFile(path.join(root_dir, 'package.json'), '{"type": "module"}');
     await fs.writeFile(
-        path.join(root_dir, 'harvests.config.js'),
+        path.join(root_dir, 'harvestdb.config.js'),
         `export default { name: 'test', title: 'A <test>' };\n`
     );
 

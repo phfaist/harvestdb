@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const CONFIG_FILE_NAME = 'harvests.config.js';
+export const CONFIG_FILE_NAME = 'harvestdb.config.js';
 
 /**
- * Loads `harvests.config.js` from the root folder of a harvests repository.
+ * Loads `harvestdb.config.js` from the root folder of a harvests repository.
  *
  * TODO: validate the keys, and accept functions only at the documented keys;
  * fill in all the defaults (see `Config` in `index.d.ts`).

@@ -9,8 +9,10 @@ import { stub } from '../stub.js';
  *   `\begin{field}` blocks;
  * - validate the front matter: `schemas/harvest.yml` with `config.fields`;
  * - keep labels local to each harvest. This needs a change in zoodb;
- * - configure the FLM engine with `shared_features` of
- *   `flm/harvest/settings.js`, which the PDF builds use too.
+ * - configure the FLM engine from `flmextensions/flmsharedsettings.yaml`, which
+ *   the PDF builds use too. Under `flm`, `use` gives the engine's `extensions`,
+ *   `parsing.dollar_math` its `dollar_math`, and `features` its `settings`;
+ *   any other key is an error.
  *
  * For now, returns one placeholder, so that the site has a page of each kind.
  */

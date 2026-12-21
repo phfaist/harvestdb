@@ -1,0 +1,16 @@
+# FLM settings shared by the PDFs (built with `flm`) and the website (built with
+# harvestdb). Set here what defines the input: packages of macros, parsing
+# options, custom macros, and heading commands. Style settings may be shared too.
+# Settings for the output of `flm` only belong in `__NAME__`.
+#
+# harvestdb reads the keys `use`, `parsing`, and `features` under `flm`, no others.
+
+extension:
+  description: FLM settings shared by the PDFs and the website
+
+flm:
+  use: []
+  features:
+    headings:
+      numbering:
+        up-to-depth: 3

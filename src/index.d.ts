@@ -1,4 +1,4 @@
-// DRAFT, for review: the keys of `harvests.config.js`. Only `name` is required.
+// DRAFT, for review: the keys of `harvestdb.config.js`. Only `name` is required.
 
 export interface Config {
     /** Short name of the repository, such as `eczharvests`. */

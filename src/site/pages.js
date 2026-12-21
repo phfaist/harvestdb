@@ -1,7 +1,7 @@
 // The pages of the website, as functions that return HTML.
 //
 // TODO: render the FLM fields with zoodb's `render_document()`; let
-// `harvests.config.js` replace the layout.
+// `harvestdb.config.js` replace the layout.
 
 function escape_html(s)
 {

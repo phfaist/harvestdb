@@ -1,11 +1,12 @@
-# The style and the settings of the documents of this repository. They override
-# those of the extension `harvest`, which is part of harvestdb.
+# The style of the documents that `flm` builds in this repository. The settings
+# here override those of `flmsharedsettings`, and those of `harvest`, the base
+# extension that is part of harvestdb. The website does not use them.
 
 extension:
   description: Harvest document style of __NAME__
 
 flm:
-  use: [harvest]
+  use: [harvest, flmsharedsettings]
 
   features:
     compose:
