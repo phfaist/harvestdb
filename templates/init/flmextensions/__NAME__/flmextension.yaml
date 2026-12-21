@@ -1,0 +1,18 @@
+# The style and the settings of the documents of this repository. They override
+# those of the extension `harvest`, which is part of harvestdb.
+
+extension:
+  description: Harvest document style of __NAME__
+
+flm:
+  use: [harvest]
+
+  features:
+    compose:
+      template_config:
+        html:
+          technical-record:
+            collection: '__NAME__'
+        latex-rendered:
+          technical-record:
+            collection: '__NAME__'

@@ -1,0 +1,13 @@
+{
+  "name": "__NAME__",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "harvestdb check",
+    "build": "harvestdb build",
+    "serve": "harvestdb serve"
+  },
+  "dependencies": {
+    "@phfaist/harvestdb": "https://github.com/phfaist/harvestdb.git"
+  }
+}

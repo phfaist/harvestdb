@@ -1,0 +1,13 @@
+---
+title: Hello world
+harvest_id: hello-world
+date: '2026-01-01'
+abstract: |-
+    A first harvest.
+
+flm: {use: [__NAME__]}
+---
+
+\section{Main statement}
+
+Hello, world.

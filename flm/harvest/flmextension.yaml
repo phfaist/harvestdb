@@ -1,0 +1,6 @@
+extension:
+  description: |-
+    Base settings of a harvest document (part of harvestdb)
+  engine: js
+  js:
+    main: main.js

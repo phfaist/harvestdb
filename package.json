@@ -1,0 +1,34 @@
+{
+  "name": "@phfaist/harvestdb",
+  "version": "0.0.1",
+  "description": "Build a database and a website from a repository of harvests: FLM documents that hold results and proofs",
+  "type": "module",
+  "author": "Philippe Faist",
+  "license": "MIT",
+  "packageManager": "yarn@4.6.0",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "bin": "./bin/harvestdb.js",
+  "files": [
+    "bin/",
+    "src/",
+    "flm/",
+    "templates/",
+    "/README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@phfaist/zoodb": "https://github.com/phfaist/zoodb.git"
+  }
+}
