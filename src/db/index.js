@@ -4,15 +4,16 @@ import path from 'node:path';
 import { parse as parse_yaml } from 'yaml';
 
 import { ZooDb, ZooDbDataLoaderHandler } from '@phfaist/zoodb';
-import { FlmFilesDbDataLoader } from '@phfaist/zoodb/dbdataloader/flmfilesdb';
 import { makeStandardZooDb } from '@phfaist/zoodb/std/stdzoodb';
 import { makeStandardYamlDbDataLoader } from '@phfaist/zoodb/std/stdyamldbdataloader';
 import { use_flm_engine } from '@phfaist/zoodb/std/use_flm_engine';
 import { use_flm_processor } from '@phfaist/zoodb/std/use_flm_processor';
 import { format_diagnostic } from '@phfaist/zoodb/zooflm';
 
+import { check_attachments } from './attachments.js';
 import { harvests_citation_source, custom_citation_sources } from './citations.js';
 import { load_flm_settings } from './flmsettings.js';
+import { HarvestsLoader, harvest_files_config } from './loader.js';
 
 // Leaves it to the caller to print the error of a front matter that does not
 // match the schema: zoodb would print it too, with the whole document.
@@ -22,20 +23,28 @@ class HarvestsDb extends ZooDb
     {
         super({ ...config, silent: true });
     }
+
+    // zoodb calls this after each load and reload
+    async validate()
+    {
+        await super.validate();
+        await check_attachments(this);
+    }
 }
 
 const read_file = (name) => fs.readFileSync(path.join(import.meta.dirname, name), 'utf-8');
 
 /**
- * Loads the harvests: the `.flm` files of `config.entries.path`.
+ * Loads the harvests: the files that `config.entries` selects, by default
+ * `data/NAME/harvest.flm`.
  *
  * Returns the ZooDb instance. Its `objects.harvest` maps each ID to the harvest:
  * the fields of the front matter, and the document itself as `body`. The FLM
  * fields are compiled, and their citations retrieved.
  *
  * Throws an error if a front matter does not match the schema, if there is an
- * error in the FLM content, or if a citation cannot be retrieved. Prints the
- * warnings, such as a reference to a label that does not exist.
+ * error in the FLM content, if a citation cannot be retrieved, if an attachment
+ * does not exist, or if a file does not belong to any harvest. Prints the warnings, such as a reference to a label that does not exist.
  *
  * Labels are unique across the repository for now, such as
  * `thm:harvest-corn-2026-main` in the harvest `harvest-corn-2026`.
@@ -83,8 +92,8 @@ export async function load_harvests(config)
     await zoodb.load_data({ schemas: { harvest: harvest_schema(config.fields) } });
 
     const loader = await makeStandardYamlDbDataLoader(zoodb, {
-        DbDataLoaderClass: FlmFilesDbDataLoader,
-        objects: { harvest: { data_src_path: '.', flm_body_field: 'body' } },
+        DbDataLoaderClass: HarvestsLoader,
+        objects: { harvest: harvest_files_config(config.entries) },
     });
     await zoodb.install_zoo_loader_handler(new ZooDbDataLoaderHandler(loader));
     await zoodb.load();

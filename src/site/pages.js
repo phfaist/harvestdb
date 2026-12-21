@@ -50,14 +50,31 @@ ${items.join('\n')}
     }, config);
 }
 
-export function harvest_page(harvest, zoodb, config)
+function attachments_list(attachments)
+{
+    if (attachments.length === 0) {
+        return '';
+    }
+    const items = attachments.map( ({ file, label }) => {
+        const address = `files/${file.split('/').map(encodeURIComponent).join('/')}`;
+        return `<li><a href="${escape_html(address)}">${escape_html(label)}</a></li>`;
+    } );
+    return `
+<h2>Attachments</h2>
+<ul>
+${items.join('\n')}
+</ul>`;
+}
+
+// `attachments`: see `harvest_attachments()`.
+export function harvest_page(harvest, attachments, zoodb, config)
 {
     return layout({
         title: zoodb.zoo_flm_engine.snippet(harvest.title, 'text'),
         heading: zoodb.zoo_flm_engine.snippet(harvest.title),
         content: `<p>The page of the harvest “${escape_html(harvest.harvest_id)}” will be shown here:
 the metadata, the main statement, the abstract, the related harvests, and links
-to the PDF and to the source.</p>`,
+to the PDF and to the source.</p>${attachments_list(attachments)}`,
         root: '../../',
     }, config);
 }

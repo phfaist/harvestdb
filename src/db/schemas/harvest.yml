@@ -2,7 +2,7 @@
 # `harvestdb.config.js` adds custom fields; any other field is an error.
 #
 # To discuss: a fixed vocabulary for `status`; relations (about, uses,
-# supersedes); `statement`; authors, license, and attachments.
+# supersedes); `statement`; authors, and license.
 
 $schema: "http://json-schema.org/draft-06/schema"
 
@@ -39,6 +39,20 @@ properties:
   provenance:
     type: array
     items: {type: string}
+
+  # Files in the folder of the harvest to publish on its page. The other files in
+  # the folder are not published; images in the document need not be listed.
+  attachments:
+    type: array
+    items:
+      type: object
+      required: ['file']
+      additionalProperties: false
+      properties:
+        # path relative to the folder of the harvest, with `/` separators
+        file: {type: string, minLength: 1}
+        # default: the path
+        label: {type: string}
 
   # The settings of the `flm` program for this document. Not used here.
   flm:

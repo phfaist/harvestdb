@@ -1,5 +1,11 @@
 // DRAFT, for review: the keys of `harvestdb.config.js`. Only `name` is required.
 
+/**
+ * Selects files or folders: a RegExp tested on the name, or a function of the
+ * name and of the path relative to `entries.path`, with `/` separators.
+ */
+export type Matcher = RegExp | ((name: string, rel_path: string) => boolean);
+
 export interface Config {
     /** Short name of the repository, such as `eczharvests`. */
     name: string;
@@ -12,8 +18,24 @@ export interface Config {
     site_url?: string;
 
     entries?: {
-        /** Folder of the `.flm` files. Default: `data` */
+        /** Folder of the harvests, searched with its subfolders. Default: `data` */
         path?: string;
+        /**
+         * The files that are harvests. Default: `NAME/harvest.flm`. For harvests
+         * without a folder of their own, `data/NAME.flm`: `/\.flm$/`.
+         */
+        match?: Matcher;
+        /**
+         * Files to accept outside the folders of the harvests, such as
+         * `/^README\.md$/`. Any other such file is an error, except backups and
+         * images. Files in the folder of a harvest are always accepted.
+         */
+        ignore?: Matcher;
+        /**
+         * Folders to skip with all their contents. Default: those whose name
+         * starts with a dot, such as Lean's `.lake`.
+         */
+        ignore_folders?: Matcher;
     };
 
     /** Custom front matter fields: JSON Schema, and a `label` for display. */
