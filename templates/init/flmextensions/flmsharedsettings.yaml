@@ -11,6 +11,10 @@ extension:
 flm:
   use: []
   features:
+    # \cite{__NAME__:ID} cites another harvest of this repository
+    harvest:
+      cite_prefix: __NAME__
+
     headings:
       numbering:
         up-to-depth: 3

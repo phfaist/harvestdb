@@ -1,13 +1,14 @@
-# DRAFT, for review: the standard front matter fields, as `hello-world.flm`
-# uses them now. The key `fields` of `harvestdb.config.js` adds custom fields.
+# DRAFT, for review: the standard front matter fields. The key `fields` of
+# `harvestdb.config.js` adds custom fields; any other field is an error.
 #
 # To discuss: a fixed vocabulary for `status`; relations (about, uses,
-# supersedes); `statement`; `revision`; authors, license, and attachments.
+# supersedes); `statement`; authors, license, and attachments.
 
 $schema: "http://json-schema.org/draft-06/schema"
 
 type: object
 required: ['harvest_id', 'title']
+additionalProperties: false
 
 _zoo_primarykey: 'harvest_id'
 
@@ -20,6 +21,9 @@ properties:
   title:
     type: string
     _flm: standalone
+
+  revision:
+    type: [string, number]
 
   date:
     type: string
@@ -35,3 +39,12 @@ properties:
   provenance:
     type: array
     items: {type: string}
+
+  # The settings of the `flm` program for this document. Not used here.
+  flm:
+    type: object
+
+  # Not in the front matter: the document after the front matter.
+  body:
+    type: string
+    _flm: full

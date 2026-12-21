@@ -29,6 +29,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@phfaist/zoodb": "https://github.com/phfaist/zoodb.git"
+    "@phfaist/zoodb": "https://github.com/phfaist/zoodb.git",
+    "yaml": "^2.9.1"
   }
 }

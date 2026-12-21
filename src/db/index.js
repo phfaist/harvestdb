@@ -1,25 +1,114 @@
-import { stub } from '../stub.js';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { parse as parse_yaml } from 'yaml';
+
+import { ZooDb, ZooDbDataLoaderHandler } from '@phfaist/zoodb';
+import { FlmFilesDbDataLoader } from '@phfaist/zoodb/dbdataloader/flmfilesdb';
+import { makeStandardZooDb } from '@phfaist/zoodb/std/stdzoodb';
+import { makeStandardYamlDbDataLoader } from '@phfaist/zoodb/std/stdyamldbdataloader';
+import { use_flm_engine } from '@phfaist/zoodb/std/use_flm_engine';
+import { use_flm_processor } from '@phfaist/zoodb/std/use_flm_processor';
+import { format_diagnostic } from '@phfaist/zoodb/zooflm';
+
+import { harvests_citation_source, custom_citation_sources } from './citations.js';
+import { load_flm_settings } from './flmsettings.js';
+
+// Leaves it to the caller to print the error of a front matter that does not
+// match the schema: zoodb would print it too, with the whole document.
+class HarvestsDb extends ZooDb
+{
+    constructor(config)
+    {
+        super({ ...config, silent: true });
+    }
+}
+
+const read_file = (name) => fs.readFileSync(path.join(import.meta.dirname, name), 'utf-8');
 
 /**
- * Loads the harvests into a ZooDb instance.
+ * Loads the harvests: the `.flm` files of `config.entries.path`.
  *
- * TODO, with zoodb's `makeStandardZooDb()`:
- * - load the `.flm` files of `config.entries.path`. This needs a new option of
- *   zoodb's `FlmFilesDbDataLoader`, which refuses text outside
- *   `\begin{field}` blocks;
- * - validate the front matter: `schemas/harvest.yml` with `config.fields`;
- * - keep labels local to each harvest. This needs a change in zoodb;
- * - configure the FLM engine from `flmextensions/flmsharedsettings.yaml`, which
- *   the PDF builds use too. Under `flm`, `use` gives the engine's `extensions`,
- *   `parsing.dollar_math` its `dollar_math`, and `features` its `settings`;
- *   any other key is an error.
+ * Returns the ZooDb instance. Its `objects.harvest` maps each ID to the harvest:
+ * the fields of the front matter, and the document itself as `body`. The FLM
+ * fields are compiled, and their citations retrieved.
  *
- * For now, returns one placeholder, so that the site has a page of each kind.
+ * Throws an error if a front matter does not match the schema, if there is an
+ * error in the FLM content, or if a citation cannot be retrieved. Prints the
+ * warnings, such as a reference to a label that does not exist.
+ *
+ * Labels are unique across the repository for now, such as
+ * `thm:harvest-corn-2026-main` in the harvest `harvest-corn-2026`.
  */
-export async function load_harvests(_config)
+export async function load_harvests(config)
 {
-    stub('loading the harvests (a placeholder is used)');
-    return [
-        { harvest_id: 'placeholder', title: 'Placeholder harvest' },
+    const { root_dir } = config;
+    const flm_settings = await load_flm_settings(root_dir);
+    const { cite_prefix, cite_name, site_url } = flm_settings.harvest;
+
+    // The address of the site's root, without the host.
+    const base = new URL(config.site_url ?? site_url ?? '/', 'http://localhost/').pathname.replace(/\/*$/, '/');
+    const permalinks = {
+        object: (_object_type, id) => `${base}h/${id}/`,
+        graphics_resource: ({ src_url }) => `${base}fig/${src_url}`,
+    };
+
+    const sources = custom_citation_sources(config.citations);
+    if (cite_prefix) {
+        sources[cite_prefix] = harvests_citation_source({
+            name: cite_name ?? cite_prefix,
+            get_harvest: (id) => zoodb.objects.harvest[id],
+            get_address: (id) => permalinks.object('harvest', id),
+        });
+    }
+
+    const zoodb = await makeStandardZooDb({
+        ZooDbClass: HarvestsDb,
+        fs,
+        fs_data_dir: path.resolve(root_dir, config.entries?.path ?? 'data'),
+        use_flm_engine,
+        use_flm_processor,
+        flm_options: {
+            engine: flm_settings.engine,
+            refs: { harvest: { formatted_ref_flm_text_fn: (_id, harvest) => harvest.title } },
+            citations: {
+                csl_style: read_file('citation-style.csl'),
+                cache_dir: path.join(root_dir, '_zoodb_citations_cache'),
+                sources,
+            },
+        },
+        zoo_permalinks: permalinks,
+        schemas: false, // loaded below, with the custom fields
+    });
+    await zoodb.load_data({ schemas: { harvest: harvest_schema(config.fields) } });
+
+    const loader = await makeStandardYamlDbDataLoader(zoodb, {
+        DbDataLoaderClass: FlmFilesDbDataLoader,
+        objects: { harvest: { data_src_path: '.', flm_body_field: 'body' } },
+    });
+    await zoodb.install_zoo_loader_handler(new ZooDbDataLoaderHandler(loader));
+    await zoodb.load();
+
+    // Errors were thrown: what remains are warnings.
+    const warnings = [
+        ...Object.values(zoodb.objects.harvest).flatMap( (h) => h._zoodb.flm_diagnostics ?? [] ),
+        ...zoodb.zoo_flm_processor.diagnostics,
     ];
+    for (const warning of warnings) {
+        console.warn(format_diagnostic(warning));
+    }
+    return zoodb;
+}
+
+// The schema of a harvest, with the custom fields of `harvestdb.config.js`.
+function harvest_schema(fields = {})
+{
+    const schema = parse_yaml(read_file('schemas/harvest.yml'));
+    for (const [name, field] of Object.entries(fields)) {
+        if (Object.hasOwn(schema.properties, name)) {
+            throw new Error(`harvestdb.config.js: ‘fields.${name}’ is already a standard field`);
+        }
+        schema.properties[name] = field;
+    }
+    return schema;
 }

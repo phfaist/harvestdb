@@ -6,7 +6,7 @@ import { stub } from './stub.js';
  * TODO: run `flm render -p pdf-latex --extensions-dir flmextensions`; rebuild
  * only what changed; add an option `--no-pdf`.
  */
-export async function build_pdfs(_harvests, _config)
+export async function build_pdfs(_zoodb, _config)
 {
     stub('PDFs');
 }

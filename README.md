@@ -4,8 +4,9 @@ Builds a database and a website from a repository of *harvests*: documents in
 [FLM](https://github.com/phfaist/flm) markup that hold results and proofs. It is
 based on [zoodb](https://github.com/phfaist/zoodb).
 
-**Status: scaffolding only.** `harvestdb build` writes placeholder pages. The
-other commands do nothing.
+**Status: in development.** `harvestdb build` loads the harvests and reports the
+errors in them, but writes placeholder pages, and no PDFs. The other commands do
+nothing.
 
 ## A harvests repository
 
@@ -25,14 +26,27 @@ flmextensions/harvest   symbolic link to
 are installed. It needs a `node_modules` folder: npm always creates one; yarn needs
 `nodeLinker: node-modules` in `.yarnrc.yml`.
 
+## Harvests
+
+A harvest is an FLM document whose front matter has the fields of
+`src/db/schemas/harvest.yml` (`harvest_id` and `title` are required) and the custom
+`fields` of the configuration. Any other field is an error.
+
+- Labels are unique across the repository, such as `thm:harvest-corn-2026-main`.
+- `\cite{PREFIX:ID}` cites another harvest; `flmsharedsettings.yaml` sets the prefix
+  (`features.harvest.cite_prefix`), for both the PDFs and the website.
+- `\cite{arXiv:...}`, `\cite{doi:...}`, and `\cite{manual:{...}}` work as in `flm`. The
+  configuration can add prefixes for the website (`citations`), and an extension
+  for `flm`.
+
 ## This package
 
 ```
 bin/harvestdb.js        the command
-src/cli.js              the subcommands: init, check, index, build, serve
+src/cli.js              the subcommands: init, check, build, serve
 src/config.js           loads harvestdb.config.js
-src/db/                 loads the harvests with zoodb; the front matter schema
-src/refindex.js         writes the cross-reference index
+src/db/                 loads the harvests with zoodb; the front matter schema;
+                        the citations; the citation style (CC BY-SA 3.0)
 src/site/               the website: pages, assets, local server
 src/pdf.js              builds the PDFs with the `flm` program
 flm/harvest/            the FLM extension `harvest`: base document settings

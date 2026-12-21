@@ -1,7 +1,7 @@
 // The pages of the website, as functions that return HTML.
 //
-// TODO: render the FLM fields with zoodb's `render_document()`; let
-// `harvestdb.config.js` replace the layout.
+// TODO: render the other FLM fields with zoodb's `render_document()`, and add the
+// styles and scripts they need; let `harvestdb.config.js` replace the layout.
 
 function escape_html(s)
 {
@@ -11,8 +11,9 @@ function escape_html(s)
     );
 }
 
-// `root` is the relative address of the site's root, as seen from the page.
-function layout({ title, content, root }, config)
+// `heading` is the title as HTML (default: the text `title`). `root` is the
+// relative address of the site's root, as seen from the page.
+function layout({ title, heading, content, root }, config)
 {
     const site_title = config.title ?? config.name;
     return `<!DOCTYPE html>
@@ -26,7 +27,7 @@ function layout({ title, content, root }, config)
 <body>
 <header><a href="${root}index.html">${escape_html(site_title)}</a></header>
 <main>
-<h1>${escape_html(title)}</h1>
+<h1>${heading ?? escape_html(title)}</h1>
 ${content}
 </main>
 </body>
@@ -34,10 +35,10 @@ ${content}
 `;
 }
 
-export function listing_page(harvests, config)
+export function listing_page(zoodb, config)
 {
-    const items = harvests.map( (h) =>
-        `<li><a href="h/${escape_html(h.harvest_id)}/index.html">${escape_html(h.title)}</a></li>`
+    const items = Object.values(zoodb.objects.harvest).map( (h) =>
+        `<li><a href="h/${escape_html(h.harvest_id)}/index.html">${zoodb.zoo_flm_engine.snippet(h.title)}</a></li>`
     );
     return layout({
         title: config.title ?? config.name,
@@ -49,10 +50,11 @@ ${items.join('\n')}
     }, config);
 }
 
-export function harvest_page(harvest, config)
+export function harvest_page(harvest, zoodb, config)
 {
     return layout({
-        title: harvest.title,
+        title: zoodb.zoo_flm_engine.snippet(harvest.title, 'text'),
+        heading: zoodb.zoo_flm_engine.snippet(harvest.title),
         content: `<p>The page of the harvest “${escape_html(harvest.harvest_id)}” will be shown here:
 the metadata, the main statement, the abstract, the related harvests, and links
 to the PDF and to the source.</p>`,
