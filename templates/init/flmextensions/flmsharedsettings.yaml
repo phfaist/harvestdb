@@ -19,6 +19,9 @@ flm:
     harvest:
       cite_prefix: __NAME__
       #cite_name: Harvest
+      # Full address of the website: the PDFs link to it, and the build adds its
+      # subfolder, if any, to the addresses in the pages.
+      #site_url: https://example.github.io/__NAME__
 
     headings:
       numbering:
