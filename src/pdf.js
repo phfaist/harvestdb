@@ -1,12 +1,66 @@
-import { stub } from './stub.js';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+// Each `flm` process runs LaTeX.
+const MAX_PROCESSES = Math.min(4, os.availableParallelism());
+
+/** The file name of the PDF of a harvest, in the folder of its page. */
+export function pdf_file_name(harvest)
+{
+    return `${harvest.harvest_id}.pdf`;
+}
 
 /**
- * Builds the PDF of each harvest with the `flm` program.
+ * Builds the PDF of each harvest with the `flm` program, as `ID/ID.pdf` in
+ * `output_dir`. Every PDF is requested each time: `flm` has its own cache.
  *
- * TODO: run `flm render -p pdf-latex --extensions-dir flmextensions`; rebuild
- * only what changed; add an option `--no-pdf`.
+ * Throws one error for all the PDFs that failed, once the others are written.
  */
-export async function build_pdfs(_zoodb, _config)
+export async function build_pdfs(zoodb, config, output_dir)
 {
-    stub('PDFs');
+    const queue = Object.values(zoodb.objects.harvest);
+    const failures = [];
+
+    async function work()
+    {
+        for (let harvest = queue.shift(); harvest != null; harvest = queue.shift()) {
+            try {
+                const pdf = await run_flm(harvest, zoodb, config);
+                const target = path.join(output_dir, harvest.harvest_id, pdf_file_name(harvest));
+                await fs.mkdir(path.dirname(target), { recursive: true });
+                await fs.writeFile(target, pdf);
+            } catch (err) {
+                failures.push(`‘${harvest._zoodb.source_file_path}’: ${err.message}`);
+            }
+        }
+    }
+
+    await Promise.all(Array.from({ length: MAX_PROCESSES }, work));
+    if (failures.length > 0) {
+        throw new Error(`cannot build ${failures.length} PDF(s):\n${failures.sort().join('\n')}`);
+    }
+}
+
+// Returns the PDF. It goes through the standard output because `flm` writes a
+// record file next to an output file, which would be published with the site.
+function run_flm(harvest, zoodb, config)
+{
+    const source_path = path.resolve(zoodb.config.fs_data_dir, harvest._zoodb.source_file_path);
+    const args = [
+        'render', source_path, '-p', 'pdf-latex', '--extensions-dir', 'flmextensions', '-o', '-',
+    ];
+    const options = { cwd: config.root_dir, encoding: 'buffer', maxBuffer: Infinity };
+    return new Promise( (resolve, reject) => {
+        execFile('flm', args, options, (err, stdout, stderr) => {
+            if (err == null) {
+                resolve(stdout);
+            } else if (err.code === 'ENOENT') {
+                reject(new Error('the program `flm` is not installed, or not in the PATH'));
+            } else {
+                reject(new Error(stderr.toString().trim() || err.message));
+            }
+        });
+    } );
 }

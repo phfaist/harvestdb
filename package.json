@@ -15,7 +15,9 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
-    }
+    },
+    "./eleventy": "./src/site/eleventy.js",
+    "./parts": "./src/site/parts.js"
   },
   "bin": "./bin/harvestdb.js",
   "files": [
@@ -30,6 +32,18 @@
   },
   "dependencies": {
     "@phfaist/zoodb": "https://github.com/phfaist/zoodb.git",
+    "pagefind": "^1.6.0",
     "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@11ty/eleventy": "^3.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@11ty/eleventy": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.8"
   }
 }

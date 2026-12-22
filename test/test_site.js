@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { CORN, RICE, make_repo } from './make_repo.js';
+
+const ELEVENTY = fileURLToPath(new URL('../cmd.cjs', import.meta.resolve('@11ty/eleventy')));
+const PLUGIN = import.meta.resolve('../src/site/eleventy.js');
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
+
+// Builds the site in a process of its own, as 11ty uses the current folder.
+// Returns the exit code, the messages, and a function that reads a file of the site.
+async function build(t, harvests, { files, site = 'site: {}', options = '{}' } = {})
+{
+    const { root_dir } = await make_repo(t, harvests, { files: {
+        'eleventy.config.js': `
+            import harvestdb, { config } from ${JSON.stringify(PLUGIN)};
+            export { config };
+            export default async (c) => { await c.addPlugin(harvestdb, ${options}); };`,
+        'site/index.md': '---\nlayout: harvestdb/page.njk\n---\n{% harvest_list harvestdb.harvests %}',
+        'site/about.md': '---\nlayout: harvestdb/page.njk\ntitle: A & B\nnav: About\n---\n[corn](/h/corn/)',
+        ...files,
+    } });
+    const config_file = path.join(root_dir, 'harvestdb.config.js');
+    const config = await fs.readFile(config_file, 'utf-8');
+    await fs.writeFile(config_file, config.replace('{\n', `{\n    ${site},\n`));
+    await fs.chmod(path.join(root_dir, 'bin/flm'), 0o755).catch( () => {} );
+
+    const PATH = `${path.join(root_dir, 'bin')}:/usr/bin:/bin`;
+    const { code, output } = await new Promise( (resolve) => {
+        execFile(
+            process.execPath, [ELEVENTY], { cwd: root_dir, env: { ...process.env, PATH } },
+            (err, stdout, stderr) => resolve({ code: err?.code ?? 0, output: stdout + stderr })
+        );
+    } );
+    return { code, output, read: (name) => fs.readFile(path.join(root_dir, '_site', name), 'utf-8') };
+}
+
+test('the default pages, and a page of the repository', async (t) => {
+    const { code, output, read } = await build(t, [CORN, RICE]);
+    assert.equal(code, 0, output);
+
+    // the site is at https://example.org/sub
+    const home = await read('index.html');
+    assert.match(home, /<title>A &lt;test&gt;<\/title>/);
+    assert.match(home, /<a href="\/sub\/h\/rice\/">Rice</);
+    assert.match(home, /<link rel="stylesheet" href="\/sub\/assets\/flm\.css">/);
+    assert.match(home, /<a href="\/sub\/about\/">About</);
+
+    const about = await read('about/index.html');
+    assert.match(about, /<title>A &amp; B \| A &lt;test&gt;<\/title>/);
+    assert.match(about, /<a href="\/sub\/h\/corn\/">corn</);
+
+    const corn = await read('h/corn/index.html');
+    assert.match(corn, /<dt>lean<\/dt><dd>Corn\.lean<\/dd>/);
+    assert.match(corn, /href="#theorem-1"/);
+    assert.match(corn, /surface code\./); // in the references
+    assert.match(await read('h/rice/index.html'), /href="\/sub\/h\/corn\/"/);
+
+    assert.match(await read('search/index.html'), /src="\/sub\/assets\/search\.js"/);
+    await read('pagefind/pagefind.js');
+    await read('assets/search.js');
+});
+
+test('the repository can replace pages and layouts', async (t) => {
+    const { code, output, read } = await build(t, [CORN, RICE], { files: {
+        'site/index.md': '---\nlayout: harvestdb/page.njk\n---\n'
+            + '# Mine\n\n{% harvest_list harvestdb.harvests | with_field("lean") %}\n',
+        'site/_includes/harvestdb/harvest.njk': 'My page: {% harvest_title harvest %}',
+    } });
+    assert.equal(code, 0, output);
+    const home = await read('index.html');
+    assert.match(home, /<h1>Mine<\/h1>/);
+    assert.match(home, /h\/corn\//);
+    assert.doesNotMatch(home, /h\/rice\//);
+    assert.equal(await read('h/rice/index.html'), 'My page: Rice');
+});
+
+test('the repository can leave out default pages', async (t) => {
+    const { code, output, read } = await build(t, [CORN, RICE], {
+        options: '{ default_pages: { search: false } }',
+        files: { 'site/pages/find.md': '---\npermalink: /search/\n---\nMine' },
+    });
+    assert.equal(code, 0, output);
+    assert.match(await read('search/index.html'), /<p>Mine<\/p>/);
+    assert.doesNotMatch(await read('index.html'), />Search</);
+    await read('h/corn/index.html');
+
+    const misspelled = await build(t, [CORN], { options: '{ default_pages: { serach: false } }' });
+    assert.notEqual(misspelled.code, 0);
+    assert.match(misspelled.output, /unknown page ‘default_pages\.serach’/);
+});
+
+test('images, and the listed attachments only', async (t) => {
+    const attachments = "[{file: 'lean/A #1.lean', label: 'Lean <proof>'}, {file: notes.md}]";
+    const corn = CORN.replace('lean:', `attachments: ${attachments}\nlean:`)
+        + '\n\\begin{figure}\\includegraphics{pic.svg}\\end{figure}\n';
+    const { code, output, read } = await build(t, [corn], { files: {
+        'data/0/lean/A #1.lean': 'proof', 'data/0/notes.md': '', 'data/0/draft.md': '',
+        'data/0/pic.svg': SVG,
+    } });
+    assert.equal(code, 0, output);
+    const page = await read('h/corn/index.html');
+    assert.match(page, /href="\/sub\/h\/corn\/files\/lean\/A%20%231\.lean">Lean &lt;proof&gt;</);
+    assert.equal(await read('h/corn/files/lean/A #1.lean'), 'proof');
+    await read('h/corn/files/notes.md');
+    await assert.rejects(read('h/corn/files/draft.md'));
+    assert.equal(await read(page.match(/src="\/sub\/(fig\/[^"]+)"/)[1]), SVG);
+    assert.doesNotMatch(page, />PDF</);
+});
+
+// stands for the program `flm`: prints its arguments, or fails for the harvest 1
+const FLM = `#!/bin/sh
+case "$2" in */1/*) echo 'a mistake' >&2; exit 1;; esac
+echo "$@"
+`;
+
+test('the PDFs, if enabled', async (t) => {
+    const { code, output, read } = await build(t, [CORN], { files: { 'bin/flm': FLM }, site: 'site: { pdf: true }' });
+    assert.equal(code, 0, output);
+    assert.match(await read('h/corn/index.html'), /href="\/sub\/h\/corn\/corn\.pdf">PDF</);
+    assert.match(
+        await read('h/corn/corn.pdf'),
+        /^render .*\/data\/0\/harvest\.flm -p pdf-latex --extensions-dir flmextensions -o -\n$/
+    );
+});
+
+test('a PDF that fails is an error of the build', async (t) => {
+    const site = 'site: { pdf: true }';
+    const failed = await build(t, [CORN, RICE], { files: { 'bin/flm': FLM }, site });
+    assert.notEqual(failed.code, 0);
+    assert.match(failed.output, /cannot build 1 PDF.*1\/harvest\.flm’: a mistake/s);
+    await failed.read('h/corn/corn.pdf');
+
+    const missing = await build(t, [CORN], { site });
+    assert.notEqual(missing.code, 0);
+    assert.match(missing.output, /`flm` is not installed/);
+});
+
+test('a mistake in a harvest is an error of the build', async (t) => {
+    const { code, output } = await build(t, [CORN.replace('surface', 'nope')]);
+    assert.notEqual(code, 0);
+    assert.match(output, /code:nope/);
+});

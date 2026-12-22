@@ -38,8 +38,11 @@ export interface Config {
         ignore_folders?: Matcher;
     };
 
-    /** Custom front matter fields: JSON Schema, and a `label` for display. */
-    fields?: Record<string, { label?: string; [schema_key: string]: unknown }>;
+    /**
+     * Custom front matter fields: JSON Schema, a `label` for display, and whether
+     * the field is a `filter` of the search.
+     */
+    fields?: Record<string, { label?: string; filter?: boolean; [schema_key: string]: unknown }>;
 
     /**
      * Citation prefixes of this repository, such as `code` for `\cite{code:ID}`:
@@ -52,9 +55,10 @@ export interface Config {
     citations?: Record<string, (id: string) => string | Promise<string>>;
 
     site?: {
-        /** Output folder. Default: `_site` */
-        output?: string;
-        /** Whether to build a PDF of each harvest. Default: `true` */
+        /**
+         * Whether to build a PDF of each harvest with the `flm` program. Default:
+         * `false`. They are not built by `eleventy --serve`.
+         */
         pdf?: boolean;
     };
 }

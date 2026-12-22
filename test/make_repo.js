@@ -1,0 +1,66 @@
+// Harvests repositories in temporary folders, for the tests.
+
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { load_config } from '../src/index.js';
+
+const CONFIG = `export default {
+    name: 'test',
+    title: 'A <test>',
+    fields: { lean: { type: 'string' } },
+    citations: {
+        code(id) {
+            if (id !== 'surface') { throw new Error('no such code'); }
+            return '\\\\emph{Zoo}, surface code.';
+        },
+    },
+};
+`;
+
+const SETTINGS = `
+flm:
+  parsing: {dollar_math: true}
+  features:
+    harvest: {cite_prefix: myharvest, cite_name: My Harvest, site_url: 'https://example.org/sub'}
+`;
+
+export const CORN = `---
+harvest_id: corn
+title: 'Corn: $x^2$'
+lean: Corn.lean
+flm: {use: [myextension]}
+---
+
+\\begin{theorem}\\label{thm:corn-main}
+A theorem.
+\\end{theorem}
+See \\ref{thm:corn-main} and \\cite{code:surface}.
+`;
+
+export const RICE = `---
+harvest_id: rice
+title: Rice
+---
+See \\cite{myharvest:corn}.
+`;
+
+// `files`: other files by path. `entries`: source code of that key of the configuration.
+export async function make_repo(t, harvests, { settings = SETTINGS, files: other_files = {}, entries } = {})
+{
+    const root_dir = await fs.mkdtemp(path.join(os.tmpdir(), 'harvestdb-test-'));
+    t.after( () => fs.rm(root_dir, { recursive: true, maxRetries: 5 }) );
+    const files = {
+        'package.json': '{"type": "module"}',
+        'harvestdb.config.js': entries ? CONFIG.replace('{\n', `{\n    entries: ${entries},\n`) : CONFIG,
+        'flmextensions/flmsharedsettings.yaml': settings,
+        ...Object.fromEntries(harvests.map( (text, i) => [`data/${i}/harvest.flm`, text] )),
+        ...other_files,
+    };
+    for (const [name, content] of Object.entries(files)) {
+        await fs.mkdir(path.join(root_dir, path.dirname(name)), { recursive: true });
+        await fs.writeFile(path.join(root_dir, name), content);
+    }
+    return await load_config(root_dir);
+}

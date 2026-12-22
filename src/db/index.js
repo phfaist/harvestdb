@@ -53,13 +53,12 @@ export async function load_harvests(config)
 {
     const { root_dir } = config;
     const flm_settings = await load_flm_settings(root_dir);
-    const { cite_prefix, cite_name, site_url } = flm_settings.harvest;
+    const { cite_prefix, cite_name } = flm_settings.harvest;
 
-    // The address of the site's root, without the host.
-    const base = new URL(config.site_url ?? site_url ?? '/', 'http://localhost/').pathname.replace(/\/*$/, '/');
+    // From the root of the site: see get_site_base().
     const permalinks = {
-        object: (_object_type, id) => `${base}h/${id}/`,
-        graphics_resource: ({ src_url }) => `${base}fig/${src_url}`,
+        object: (_object_type, id) => `/h/${id}/`,
+        graphics_resource: ({ src_url }) => `/fig/${src_url}`,
     };
 
     const sources = custom_citation_sources(config.citations);
@@ -98,7 +97,27 @@ export async function load_harvests(config)
     await zoodb.install_zoo_loader_handler(new ZooDbDataLoaderHandler(loader));
     await zoodb.load();
 
-    // Errors were thrown: what remains are warnings.
+    print_warnings(zoodb);
+    return zoodb;
+}
+
+/** Loads the harvests again after changes, with the same checks. */
+export async function reload_harvests(zoodb)
+{
+    await zoodb.load();
+    print_warnings(zoodb);
+}
+
+/** The path of the root of the site at its address, such as `/` or `/harvests/`. */
+export async function get_site_base(config)
+{
+    const site_url = config.site_url ?? (await load_flm_settings(config.root_dir)).harvest.site_url;
+    return new URL(site_url ?? '/', 'http://localhost/').pathname.replace(/\/*$/, '/');
+}
+
+// Errors were thrown: what remains are warnings.
+function print_warnings(zoodb)
+{
     const warnings = [
         ...Object.values(zoodb.objects.harvest).flatMap( (h) => h._zoodb.flm_diagnostics ?? [] ),
         ...zoodb.zoo_flm_processor.diagnostics,
@@ -106,7 +125,6 @@ export async function load_harvests(config)
     for (const warning of warnings) {
         console.warn(format_diagnostic(warning));
     }
-    return zoodb;
 }
 
 // The schema of a harvest, with the custom fields of `harvestdb.config.js`.

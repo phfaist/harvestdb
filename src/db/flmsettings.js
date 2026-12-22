@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { parse as parse_yaml } from 'yaml';
 
-const SETTINGS_PATH = 'flmextensions/flmsharedsettings.yaml';
+export const SETTINGS_PATH = 'flmextensions/flmsharedsettings.yaml';
 
 /**
  * Reads the FLM settings that the website shares with the PDFs, from

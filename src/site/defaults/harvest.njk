@@ -1,0 +1,10 @@
+---
+layout: harvestdb/harvest.njk
+pagination:
+  data: harvestdb.harvests
+  size: 1
+  alias: harvest
+permalink: "h/{{ harvest.harvest_id }}/index.html"
+eleventyComputed:
+  title: "{{ harvest.title | flm('text') | safe }}"
+---

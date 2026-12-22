@@ -1,2 +1,9 @@
-/* Placeholder style. */
+/* A plain default style. */
 body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; line-height: 1.5; }
+.site-header { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: 2rem; }
+.site-header a:first-child { font-weight: bold; margin-right: auto; }
+.harvest-metadata { display: grid; grid-template-columns: max-content 1fr; gap: 0 1rem; }
+.harvest-metadata dt { grid-column: 1; font-weight: bold; }
+.harvest-metadata dd { grid-column: 2; margin: 0; }
+.harvest-abstract { margin: 1.5rem 0; padding-left: 1rem; border-left: 3px solid #ccc; }
+img { max-width: 100%; }

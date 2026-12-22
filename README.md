@@ -4,15 +4,18 @@ Builds a database and a website from a repository of *harvests*: documents in
 [FLM](https://github.com/phfaist/flm) markup that hold results and proofs. It is
 based on [zoodb](https://github.com/phfaist/zoodb).
 
-**Status: in development.** `harvestdb build` loads the harvests and reports the
-errors in them, but writes placeholder pages, and no PDFs. The other commands do
-nothing.
+**Status: in development.** The website is built with [11ty](https://www.11ty.dev),
+through a plugin that is part of this package. The commands `harvestdb init` and
+`harvestdb check` do nothing yet.
 
 ## A harvests repository
 
 ```
 package.json            the version of harvestdb, and the commands
 harvestdb.config.js     the configuration (see src/index.d.ts)
+eleventy.config.js      sets up 11ty with the plugin
+site/                   the repository's own pages and layouts, with at least the
+                        home page, such as index.md
 data/NAME/harvest.flm   the harvests, each in its own folder with its images and any
                         other files
 flmextensions/NAME/     the repository's own document style, for `flm` only;
@@ -46,15 +49,78 @@ A harvest is an FLM document whose front matter has the fields of
   configuration can add prefixes for the website (`citations`), and an extension
   for `flm`.
 
+## The website
+
+The shortest `eleventy.config.js` is:
+
+```js
+export { default, config } from '@phfaist/harvestdb/eleventy';
+```
+
+`npx eleventy` writes the site to `_site`, and `npx eleventy --serve` serves it
+locally and rebuilds it upon changes. 11ty does not remove old pages: delete `_site`
+before a build to publish. To add settings of 11ty, use the longer form of this file
+in `templates/init/eleventy.config.js`.
+
+The repository provides the home page, `site/index.md`. The plugin provides the
+files below, in `src/site/defaults/`, which is arranged like `site/`:
+
+| File | Purpose |
+|---|---|
+| `search.njk` | the search page, `/search/` |
+| `harvest.njk` | makes a page for each harvest, `/h/ID/` |
+| `_includes/harvestdb/page.njk` | the layout of all pages |
+| `_includes/harvestdb/harvest.njk` | the layout of the pages of the harvests: what they show |
+
+To replace one, copy it to the same path in `site/` and edit it, then restart 11ty. A
+page can be replaced by a file of another type, such as `search.md`. To remove a
+default page, or replace it with a file that has another name or folder, set it to
+`false` in `eleventy.config.js`:
+
+```js
+await eleventyConfig.addPlugin(harvestdb, { default_pages: { search: false } });
+```
+
+Any other file in `site/` is an additional page. With `layout: harvestdb/page.njk`
+in its front matter, it has the site's layout; `nav: About` adds a link to it, with
+this text, at the top of every page.
+
+Pages and layouts (Nunjucks, or Markdown with Nunjucks) can use:
+
+- the data `harvestdb.title`, `harvestdb.harvests`, `harvestdb.config`, and
+  `harvestdb.zoodb`;
+- `{% harvest_list harvestdb.harvests %}`: a list of links to harvests;
+- `{% harvest_search %}`: the search box;
+- `{% harvest_title h %}`, `{% harvest_metadata h %}`, `{% harvest_files h %}`, and
+  `{% harvest_content h %}`: the parts of the page of a harvest `h`;
+- `{% harvestdb_head %}`: the styles and scripts, for the `<head>` of a layout;
+- `harvests | with_field("lean")`: the harvests that have a value for this field;
+- `h.title | flm | safe`: a field with inline FLM content, as HTML.
+
+Write addresses from the root of the site, such as `/h/ID/`. If `site_url` has a
+subfolder, the build adds it.
+
+The search uses [Pagefind](https://pagefind.app). It covers the harvests, and any
+element with the attribute `data-pagefind-body`. The field `status` is a filter, and
+so are the custom fields with `filter: true`.
+
+With `site: { pdf: true }` in `harvestdb.config.js`, the build runs `flm` for each
+harvest, and links its page to the PDF. A PDF that fails is an error of the build.
+`--serve` does not build the PDFs: those of the last build remain, if any.
+
+Another site builder can use `load_harvests()` and the functions of
+`@phfaist/harvestdb/parts`, which return the HTML of the parts above.
+
 ## This package
 
 ```
 bin/harvestdb.js        the command
-src/cli.js              the subcommands: init, check, build, serve
+src/cli.js              the subcommands: init, check
 src/config.js           loads harvestdb.config.js
 src/db/                 loads the harvests with zoodb; the front matter schema;
                         the citations; the citation style (CC BY-SA 3.0)
-src/site/               the website: pages, assets, local server
+src/site/               the website: the 11ty plugin, the default pages, the parts of
+                        the pages, the assets, the search index
 src/pdf.js              builds the PDFs with the `flm` program
 flm/harvest/            the FLM extension `harvest`: base document settings
 templates/init/         the files of a new repository

@@ -1,69 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 
-import { load_config, load_harvests, build_site } from '../src/index.js';
-
-const CONFIG = `export default {
-    name: 'test',
-    title: 'A <test>',
-    fields: { lean: { type: 'string' } },
-    citations: {
-        code(id) {
-            if (id !== 'surface') { throw new Error('no such code'); }
-            return '\\\\emph{Zoo}, surface code.';
-        },
-    },
-};
-`;
-
-const SETTINGS = `
-flm:
-  parsing: {dollar_math: true}
-  features:
-    harvest: {cite_prefix: myharvest, cite_name: My Harvest, site_url: 'https://example.org/sub'}
-`;
-
-const CORN = `---
-harvest_id: corn
-title: 'Corn: $x^2$'
-lean: Corn.lean
-flm: {use: [myextension]}
----
-
-\\begin{theorem}\\label{thm:corn-main}
-A theorem.
-\\end{theorem}
-See \\ref{thm:corn-main} and \\cite{code:surface}.
-`;
-
-const RICE = `---
-harvest_id: rice
-title: Rice
----
-See \\cite{myharvest:corn}.
-`;
-
-// `files`: other files by path. `entries`: source code of that key of the configuration.
-async function make_repo(t, harvests, { settings = SETTINGS, files: other_files = {}, entries } = {})
-{
-    const root_dir = await fs.mkdtemp(path.join(os.tmpdir(), 'harvestdb-test-'));
-    t.after( () => fs.rm(root_dir, { recursive: true }) );
-    const files = {
-        'package.json': '{"type": "module"}',
-        'harvestdb.config.js': entries ? CONFIG.replace('{\n', `{\n    entries: ${entries},\n`) : CONFIG,
-        'flmextensions/flmsharedsettings.yaml': settings,
-        ...Object.fromEntries(harvests.map( (text, i) => [`data/${i}/harvest.flm`, text] )),
-        ...other_files,
-    };
-    for (const [name, content] of Object.entries(files)) {
-        await fs.mkdir(path.join(root_dir, path.dirname(name)), { recursive: true });
-        await fs.writeFile(path.join(root_dir, name), content);
-    }
-    return await load_config(root_dir);
-}
+import { load_harvests } from '../src/index.js';
+import { CORN, RICE, make_repo } from './make_repo.js';
 
 function render(zoodb, fragment)
 {
@@ -87,7 +28,7 @@ test('citations of other harvests, and those of the configuration', async (t) =>
     assert.match(render(zoodb, corn.body), /<em[^>]*>Zoo<\/em>, surface code\./);
     assert.match(
         render(zoodb, rice.body),
-        /<em[^>]*>My Harvest<\/em>, <a [^>]*href="\/sub\/h\/corn\/"[^>]*>“Corn: .*x\^2/
+        /<em[^>]*>My Harvest<\/em>, <a [^>]*href="\/h\/corn\/"[^>]*>“Corn: .*x\^2/
     );
 });
 
@@ -116,18 +57,6 @@ test('mistakes in the harvests are errors', async (t) => {
 test('a shared setting that the website cannot use is an error', async (t) => {
     const config = await make_repo(t, [], { settings: 'flm: {math: mathjax}' });
     await assert.rejects(load_harvests(config), /‘flm\.math’/);
-});
-
-test('the site has a listing and a page for each harvest', async (t) => {
-    t.mock.method(console, 'log', () => {});
-    const config = await make_repo(t, [CORN, RICE]);
-    await build_site(await load_harvests(config), config);
-
-    const listing = await fs.readFile(path.join(config.root_dir, '_site/index.html'), 'utf-8');
-    assert.match(listing, /<h1>A &lt;test&gt;<\/h1>/);
-    assert.match(listing, /href="h\/rice\/index\.html">Rice</);
-    await fs.access(path.join(config.root_dir, '_site/h/corn/index.html'));
-    await fs.access(path.join(config.root_dir, '_site/assets/harvestdb.css'));
 });
 
 test('the folder of a harvest can hold any files', async (t) => {
@@ -170,22 +99,6 @@ test('mistakes in ‘entries’ are errors', async (t) => {
 });
 
 const with_attachments = (yaml) => CORN.replace('lean:', `attachments: ${yaml}\nlean:`);
-
-test('the site has the listed attachments only', async (t) => {
-    t.mock.method(console, 'log', () => {});
-    const config = await make_repo(
-        t, [with_attachments("[{file: 'lean/A #1.lean', label: 'Lean <proof>'}, {file: notes.md}]")],
-        { files: { 'data/0/lean/A #1.lean': 'proof', 'data/0/notes.md': '', 'data/0/draft.md': '' } }
-    );
-    await build_site(await load_harvests(config), config);
-
-    const dir = path.join(config.root_dir, '_site/h/corn');
-    const page = await fs.readFile(path.join(dir, 'index.html'), 'utf-8');
-    assert.match(page, /href="files\/lean\/A%20%231\.lean">Lean &lt;proof&gt;</);
-    assert.match(page, /href="files\/notes\.md">notes\.md</);
-    assert.equal(await fs.readFile(path.join(dir, 'files/lean/A #1.lean'), 'utf-8'), 'proof');
-    assert.deepEqual((await fs.readdir(path.join(dir, 'files'))).sort(), ['lean', 'notes.md']);
-});
 
 test('mistakes in the attachments are errors', async (t) => {
     const cases = [
