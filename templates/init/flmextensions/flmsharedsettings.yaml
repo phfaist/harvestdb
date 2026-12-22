@@ -10,10 +10,15 @@ extension:
 
 flm:
   use: []
+
+  parsing:
+    dollar_math: true
+
   features:
     # \cite{__NAME__:ID} cites another harvest of this repository
     harvest:
       cite_prefix: __NAME__
+      #cite_name: Harvest
 
     headings:
       numbering:
