@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest version that `engines` accepts, and the LTS versions
+        node-version: ['20.11', '22', '24', '26']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      # Corepack runs the version of yarn set in `package.json`. Node includes it only
+      # before version 25, and the latest corepack does not support Node 20.
+      - if: matrix.node-version == '26'
+        run: npm install --global corepack
+      - run: corepack enable
+      - run: echo "YARN_CACHE=$(yarn config get cacheFolder)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.YARN_CACHE }}
+          key: yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: yarn-
+
+      - run: yarn install --immutable
+
+      # The tests do not need the program `flm`: a script stands for it.
+      - run: yarn test

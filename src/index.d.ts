@@ -7,7 +7,7 @@
 export type Matcher = RegExp | ((name: string, rel_path: string) => boolean);
 
 export interface Config {
-    /** Short name of the repository, such as `eczharvests`. */
+    /** Short name of the repository, such as `myharvests`. */
     name: string;
     /** Title of the website. */
     title?: string;
