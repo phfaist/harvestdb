@@ -13,12 +13,8 @@ const technical_record = {
   record_id_field: "harvest_id",
   short_title: "",
   titleblock_toc: true,
-  metadata_fields: [
-    "revision",
-    { field: "date", label: "Updated" },
-    "provenance",
-    "status",
-  ],
+  // the repository's extension replaces this list to show its own fields
+  metadata_fields: [{ field: "date", label: "Updated" }],
 };
 
 const flm_features = {

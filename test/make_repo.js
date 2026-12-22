@@ -9,7 +9,10 @@ import { load_config } from '../src/index.js';
 const CONFIG = `export default {
     name: 'test',
     title: 'A <test>',
-    fields: { lean: { type: 'string' } },
+    fields: {
+        lean: { type: 'string' },
+        colors: { type: 'array', items: { type: 'string' }, label: 'Colors', filter: true },
+    },
     citations: {
         code(id) {
             if (id !== 'surface') { throw new Error('no such code'); }
@@ -30,6 +33,7 @@ export const CORN = `---
 harvest_id: corn
 title: 'Corn: $x^2$'
 lean: Corn.lean
+colors: [yellow, blue]
 flm: {use: [myextension]}
 ---
 

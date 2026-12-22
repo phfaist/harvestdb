@@ -57,6 +57,7 @@ test('the default pages, and a page of the repository', async (t) => {
 
     const corn = await read('h/corn/index.html');
     assert.match(corn, /<dt>lean<\/dt><dd>Corn\.lean<\/dd>/);
+    assert.match(corn, /<dt>Colors<\/dt>(<dd data-pagefind-filter="Colors">(yellow|blue)<\/dd>){2}/);
     assert.match(corn, /href="#theorem-1"/);
     assert.match(corn, /surface code\./); // in the references
     assert.match(await read('h/rice/index.html'), /href="\/sub\/h\/corn\/"/);
@@ -93,6 +94,18 @@ test('the repository can leave out default pages', async (t) => {
     const misspelled = await build(t, [CORN], { options: '{ default_pages: { serach: false } }' });
     assert.notEqual(misspelled.code, 0);
     assert.match(misspelled.output, /unknown page ‘default_pages\.serach’/);
+});
+
+test('the authors', async (t) => {
+    const author = "[{name: '\\emph{Ada}', affiliation: [X & Y, Z], email: a@b.c, note: N}, Bo]";
+    const { code, output, read } = await build(t, [CORN.replace('lean:', `author: ${author}\nlean:`), RICE]);
+    assert.equal(code, 0, output);
+    const corn = await read('h/corn/index.html');
+    assert.match(corn, /<div class="harvest-author-name"><em[^>]*>Ada<\/em><\/div>/);
+    assert.match(corn, /-affiliation">X &amp; Y<\/div><div class="harvest-author-affiliation">Z</);
+    assert.match(corn, /<a href="mailto:a@b\.c">a@b\.c<\/a><\/div><div class="harvest-author-note">N</);
+    assert.match(corn, /<li><div class="harvest-author-name">Bo<\/div><\/li>/);
+    assert.doesNotMatch(await read('h/rice/index.html'), /harvest-author/);
 });
 
 test('images, and the listed attachments only', async (t) => {

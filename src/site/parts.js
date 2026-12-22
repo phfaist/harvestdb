@@ -9,11 +9,10 @@
 import { harvest_attachments } from '../db/attachments.js';
 import { pdf_file_name } from '../pdf.js';
 
+// The standard fields to display with those of the configuration. The title, the
+// authors, the abstract, and the attachments are parts of their own.
 const STANDARD_FIELDS = {
-    revision: { label: 'Revision' },
     date: { label: 'Date' },
-    status: { label: 'Status', filter: true },
-    provenance: { label: 'Provenance' },
 };
 
 export function escape_html(s)
@@ -38,6 +37,28 @@ export function harvest_title({ zoodb }, harvest)
     return zoodb.zoo_flm_engine.snippet(harvest.title);
 }
 
+/** The authors of a harvest: the name, affiliations, email address, and notes of each. */
+export function harvest_authors({ zoodb }, harvest)
+{
+    const line = (name, html) => `<div class="harvest-author-${name}">${html}</div>`;
+    const flm = (fragment) => zoodb.zoo_flm_engine.snippet(fragment);
+    const items = (harvest.author ?? []).map( ({ name, affiliation = [], email, note = [] }) => {
+        const lines = [
+            line('name', flm(name)),
+            ...affiliation.map( (text) => line('affiliation', flm(text)) ),
+            ...(email ? [line('email', email_link(email))] : []),
+            ...note.map( (text) => line('note', flm(text)) ),
+        ];
+        return `<li>${lines.join('')}</li>`;
+    } );
+    return items.length > 0 ? `<ul class="harvest-authors">\n${items.join('\n')}\n</ul>` : '';
+}
+
+function email_link(email)
+{
+    return `<a href="mailto:${escape_html(encodeURI(email))}">${escape_html(email)}</a>`;
+}
+
 /** The address of the page of a harvest. */
 export function harvest_address({ zoodb }, harvest)
 {
@@ -55,7 +76,7 @@ export function harvest_list(site, harvests)
 }
 
 /**
- * The front matter fields to display, including those of the configuration, as
+ * The front matter fields to display, the date and those of the configuration, as
  * an array of `{ name, label, filter, values }`. Fields without a value are left
  * out. `values` is an array of HTML; `filter` tells whether the search filters by
  * this field.

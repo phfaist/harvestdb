@@ -1,8 +1,8 @@
-# DRAFT, for review: the standard front matter fields. The key `fields` of
-# `harvestdb.config.js` adds custom fields; any other field is an error.
-#
-# To discuss: a fixed vocabulary for `status`; relations (about, uses,
-# supersedes); `statement`; authors, and license.
+# DRAFT, for review: the standard front matter fields. These are only the fields
+# that harvestdb itself needs, and those that FLM predefines (`title`, `author`,
+# `date`, and, in a later version, `abstract`). The repository declares all others
+# with the key `fields` of `harvestdb.config.js`; a field that is not declared is an
+# error.
 
 $schema: "http://json-schema.org/draft-06/schema"
 
@@ -22,8 +22,23 @@ properties:
     type: string
     _flm: standalone
 
-  revision:
-    type: [string, number]
+  # The front matter can use the shorter forms of `flm`, such as a name for an author:
+  # `authors.js` brings them to this form.
+  author:
+    type: array
+    items:
+      type: object
+      required: ['name']
+      # other keys are kept, and not displayed, as in `flm`
+      properties:
+        name: {type: string, _flm: standalone}
+        affiliation:
+          type: array
+          items: {type: string, _flm: standalone}
+        email: {type: string}
+        note:
+          type: array
+          items: {type: string, _flm: standalone}
 
   date:
     type: string
@@ -31,14 +46,6 @@ properties:
   abstract:
     type: string
     _flm: full
-
-  status:
-    type: array
-    items: {type: string}
-
-  provenance:
-    type: array
-    items: {type: string}
 
   # Files in the folder of the harvest to publish on its page. The other files in
   # the folder are not published; images in the document need not be listed.

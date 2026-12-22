@@ -21,6 +21,45 @@ test('loads the front matter and the document', async (t) => {
     assert.equal(rice.title.source, 'Rice');
 });
 
+const with_author = (yaml) => RICE.replace('title:', `author: ${yaml}\ntitle:`).replace('corn', 'rice');
+
+test('the forms of the authors that `flm` accepts', async (t) => {
+    const cases = [
+        ['Ada', [{ name: 'Ada' }]],
+        ['[Ada, 7]', [{ name: 'Ada' }, { name: '7' }]],
+        ['{name: Ada, affiliation: X, note: [M, 1], orcid: 3}',
+            [{ name: 'Ada', affiliation: ['X'], note: ['M', '1'], orcid: 3 }]],
+        ['[{name: Ada, affiliation: [X, Y], email: a@b.c}, Bo]',
+            [{ name: 'Ada', affiliation: ['X', 'Y'], email: 'a@b.c' }, { name: 'Bo' }]],
+        ['[]', []],
+    ];
+    for (const [yaml, expected] of cases) {
+        const { rice } = (await load_harvests(await make_repo(t, [with_author(yaml)]))).objects.harvest;
+        const plain = rice.author.map( ({ name, affiliation, note, ...others }) => ({
+            name: name.source,
+            ...(affiliation && { affiliation: affiliation.map( (f) => f.source ) }),
+            ...(note && { note: note.map( (f) => f.source ) }),
+            ...others,
+        }) );
+        assert.deepEqual(plain, expected);
+    }
+});
+
+test('mistakes in the authors are errors, with their position in the file', async (t) => {
+    const cases = [
+        ['{affiliation: X}', /author\[0\].*name/],
+        ['[{name: Ada, note: {a: 1}}]', /author\[0\]\.note/],
+        ['null', /author/],
+        ['\\nope', /author\.0\.name:3:9: error/],
+        ['[Ada, \\nope]', /author\.1\.name:3:15: error/],
+        ['{name: Ada, affiliation: \\nope}', /author\.0\.affiliation\.0:3:34: error/],
+        ['{name: Ada, note: [M, \\nope]}', /author\.0\.note\.1:3:31: error/],
+    ];
+    for (const [yaml, message] of cases) {
+        await assert.rejects(async () => load_harvests(await make_repo(t, [with_author(yaml)])), message, yaml);
+    }
+});
+
 test('citations of other harvests, and those of the configuration', async (t) => {
     const zoodb = await load_harvests(await make_repo(t, [CORN, RICE]));
     const { corn, rice } = zoodb.objects.harvest;
@@ -43,6 +82,8 @@ test('mistakes in the harvests are errors', async (t) => {
     t.mock.method(console, 'error', () => {}); // zoodb's report of failed citations
     const cases = [
         [[RICE.replace('title', 'tilte')], /0\/harvest\.flm.*tilte/s],
+        // only the fields that the configuration declares
+        [[RICE.replace('title', 'status: [draft]\ntitle')], /0\/harvest\.flm.*status/s],
         [[`${RICE}\\begin{theorem}\n`], /0\/harvest\.flm#body:6:1: error/],
         [[CORN, RICE.replace('corn', 'wheat')], /myharvest:wheat/],
         [[CORN.replace('surface', 'nope')], /code:nope/],

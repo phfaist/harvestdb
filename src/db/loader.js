@@ -2,6 +2,8 @@ import path from 'node:path';
 
 import { FlmFilesDbDataLoader } from '@phfaist/zoodb/dbdataloader/flmfilesdb';
 
+import { normalize_authors } from './authors.js';
+
 // The defaults of `entries` in `harvestdb.config.js`.
 const DEFAULT_MATCH = (_name, rel_path) => /^[^/]+\/harvest\.flm$/.test(rel_path);
 const DEFAULT_IGNORE_FOLDERS = /^\./;
@@ -43,6 +45,13 @@ export class HarvestsLoader extends FlmFilesDbDataLoader
             }
             return true;
         };
+    }
+
+    async parse_file_data_with_positions(...args)
+    {
+        const result = await super.parse_file_data_with_positions(...args);
+        normalize_authors(result.data, result.positions);
+        return result;
     }
 
     // load() calls this too

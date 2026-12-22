@@ -32,13 +32,28 @@ are installed. It needs a `node_modules` folder: npm always creates one; yarn ne
 
 ## Harvests
 
-A harvest is an FLM document whose front matter has the fields of
-`src/db/schemas/harvest.yml` (`harvest_id` and `title` are required) and the custom
-`fields` of the configuration. Any other field is an error.
+A harvest is an FLM document. Its front matter has the standard fields of
+`src/db/schemas/harvest.yml`: `harvest_id` and `title`, which are required, `author`,
+`date`, `abstract`, `attachments`, and `flm`. The repository declares any other field in
+`harvestdb.config.js`, with a JSON Schema; a field that is not declared is an error:
+
+```js
+fields: {
+    status: { type: 'array', items: { type: 'string' }, label: 'Status', filter: true },
+},
+```
+
+The pages show these fields after the date. For the PDFs, list the fields to show in
+the setting `metadata_fields` of the template, in the repository's document style
+(`flmextensions/NAME/`).
 
 - The folder of a harvest can have any name; `harvest_id` sets the address of its
   page. A file outside these folders is an error. The key `entries` of the
   configuration changes the layout, such as to `data/NAME.flm`.
+- `author` has the same forms as in `flm`: one author or a list, where an author is a
+  name, or a map with `name` and, optionally, `affiliation`, `email`, and `note`.
+  `affiliation` and `note` are each one text or a list. In templates, it is always a
+  list of maps, where `affiliation` and `note`, if given, are lists.
 - `attachments` lists the files of the folder to publish with the harvest, such as
   `{file: Proof.lean, label: Lean proof}`. The others are not published. Images in
   the document need not be listed.
@@ -91,11 +106,13 @@ Pages and layouts (Nunjucks, or Markdown with Nunjucks) can use:
   `harvestdb.zoodb`;
 - `{% harvest_list harvestdb.harvests %}`: a list of links to harvests;
 - `{% harvest_search %}`: the search box;
-- `{% harvest_title h %}`, `{% harvest_metadata h %}`, `{% harvest_files h %}`, and
-  `{% harvest_content h %}`: the parts of the page of a harvest `h`;
+- `{% harvest_title h %}`, `{% harvest_authors h %}`, `{% harvest_metadata h %}`,
+  `{% harvest_files h %}`, and `{% harvest_content h %}`: the parts of the page of a
+  harvest `h`;
 - `{% harvestdb_head %}`: the styles and scripts, for the `<head>` of a layout;
 - `harvests | with_field("lean")`: the harvests that have a value for this field;
-- `h.title | flm | safe`: a field with inline FLM content, as HTML.
+- `h.title | flm | safe`: a field with inline FLM content, as HTML. This includes the
+  name, the affiliations, and the notes of each author in `h.author`.
 
 To write your own HTML instead of that of `harvest_list`, `harvest_metadata`, and
 `harvest_files`, use the filters that return their data:
@@ -117,8 +134,8 @@ Write addresses from the root of the site, such as `/h/ID/`. If `site_url` has a
 subfolder, the build adds it.
 
 The search uses [Pagefind](https://pagefind.app). It covers the harvests, and any
-element with the attribute `data-pagefind-body`. The field `status` is a filter, and
-so are the custom fields with `filter: true`.
+element with the attribute `data-pagefind-body`. The fields declared with
+`filter: true` are filters.
 
 With `site: { pdf: true }` in `harvestdb.config.js`, the build runs `flm` for each
 harvest, and links its page to the PDF. A PDF that fails is an error of the build.

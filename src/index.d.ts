@@ -39,8 +39,17 @@ export interface Config {
     };
 
     /**
-     * Custom front matter fields: JSON Schema, a `label` for display, and whether
-     * the field is a `filter` of the search.
+     * The front matter fields of this repository, in addition to the standard ones
+     * (`src/db/schemas/harvest.yml`): JSON Schema, a `label` for display, and
+     * whether the field is a `filter` of the search. They are displayed in this
+     * order, after the date.
+     *
+     * For the website; the setting `metadata_fields` of the template
+     * `technical-record` selects the fields that the PDFs show.
+     *
+     * TODO: once `flm` can declare fields (`features.metadata.fields`, also a map
+     * to JSON Schemas), read the schemas from `flmsharedsettings.yaml`, and keep
+     * only `label` and `filter` here.
      */
     fields?: Record<string, { label?: string; filter?: boolean; [schema_key: string]: unknown }>;
 
