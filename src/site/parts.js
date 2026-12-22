@@ -2,7 +2,9 @@
 // the program that builds the site. The first argument is `{ zoodb, config }`.
 // Addresses start at the root of the site, such as `/h/ID/`.
 //
-// The 11ty plugin makes each function a shortcode of the same name.
+// The 11ty plugin makes each function a shortcode of the same name, except those
+// that return data for templates that write their own HTML, which it makes filters:
+// `harvest_address`, `harvest_fields`, and `harvest_file_links`.
 
 import { harvest_attachments } from '../db/attachments.js';
 import { pdf_file_name } from '../pdf.js';
@@ -36,30 +38,48 @@ export function harvest_title({ zoodb }, harvest)
     return zoodb.zoo_flm_engine.snippet(harvest.title);
 }
 
+/** The address of the page of a harvest. */
+export function harvest_address({ zoodb }, harvest)
+{
+    return zoodb.zoo_object_permalink('harvest', harvest.harvest_id);
+}
+
 /** A list of harvests, with links to their pages. */
 export function harvest_list(site, harvests)
 {
     const items = harvests.map( (h) =>
-        `<li><a href="${site.zoodb.zoo_object_permalink('harvest', h.harvest_id)}">`
+        `<li><a href="${harvest_address(site, h)}">`
         + `${harvest_title(site, h)}</a></li>`
     );
     return `<ul class="harvest-list">\n${items.join('\n')}\n</ul>`;
 }
 
-/** The front matter fields to display, including those of the configuration. */
-export function harvest_metadata({ zoodb, config }, harvest)
+/**
+ * The front matter fields to display, including those of the configuration, as
+ * an array of `{ name, label, filter, values }`. Fields without a value are left
+ * out. `values` is an array of HTML; `filter` tells whether the search filters by
+ * this field.
+ */
+export function harvest_fields({ zoodb, config }, harvest)
 {
-    const rows = [];
-    for (const [name, field] of Object.entries({ ...STANDARD_FIELDS, ...config.fields })) {
-        const values = [harvest[name] ?? []].flat();
-        if (values.length === 0) {
-            continue;
-        }
-        const label = escape_html(field.label ?? name);
-        const filter = field.filter ? ` data-pagefind-filter="${label}"` : '';
-        const items = values.map( (v) => `<dd${filter}>${field_value(v, zoodb)}</dd>` );
-        rows.push(`<dt>${label}</dt>${items.join('')}`);
-    }
+    return Object.entries({ ...STANDARD_FIELDS, ...config.fields })
+        .map( ([name, field]) => ({
+            name,
+            label: field.label ?? name,
+            filter: field.filter ?? false,
+            values: [harvest[name] ?? []].flat().map( (v) => field_value(v, zoodb) ),
+        }) )
+        .filter( ({ values }) => values.length > 0 );
+}
+
+/** The table of the fields of `harvest_fields()`. */
+export function harvest_metadata(site, harvest)
+{
+    const rows = harvest_fields(site, harvest).map( ({ label, filter, values }) => {
+        const attribute = filter ? ` data-pagefind-filter="${escape_html(label)}"` : '';
+        const items = values.map( (v) => `<dd${attribute}>${v}</dd>` );
+        return `<dt>${escape_html(label)}</dt>${items.join('')}`;
+    } );
     return rows.length > 0 ? `<dl class="harvest-metadata">\n${rows.join('\n')}\n</dl>` : '';
 }
 
@@ -74,22 +94,35 @@ function field_value(value, zoodb)
     return escape_html(JSON.stringify(value));
 }
 
-/** Links to the PDF, if the site has PDFs, and to the attachments. */
-export function harvest_files({ zoodb, config }, harvest)
+/**
+ * The PDF, if the site has PDFs, and the attachments, as an array of
+ * `{ type, address, label }`, where `type` is `pdf` or `attachment`. The address
+ * is encoded; the label is plain text.
+ */
+export function harvest_file_links(site, harvest)
 {
-    const files = harvest_attachments(harvest, zoodb).map( ({ file, label }) => [`files/${file}`, label] );
+    const { zoodb, config } = site;
+    const files = harvest_attachments(harvest, zoodb).map(
+        ({ file, label }) => ({ type: 'attachment', file: `files/${file}`, label })
+    );
     if (config.site?.pdf) {
-        files.unshift([pdf_file_name(harvest), 'PDF']);
+        files.unshift({ type: 'pdf', file: pdf_file_name(harvest), label: 'PDF' });
     }
-    if (files.length === 0) {
-        return '';
-    }
-    const page = zoodb.zoo_object_permalink('harvest', harvest.harvest_id);
-    const items = files.map( ([file, label]) => {
-        const address = page + file.split('/').map(encodeURIComponent).join('/');
-        return `<li><a href="${escape_html(address)}">${escape_html(label)}</a></li>`;
-    } );
-    return `<ul class="harvest-files">\n${items.join('\n')}\n</ul>`;
+    const page = harvest_address(site, harvest);
+    return files.map( ({ type, file, label }) => ({
+        type,
+        address: page + file.split('/').map(encodeURIComponent).join('/'),
+        label,
+    }) );
+}
+
+/** The list of the links of `harvest_file_links()`. */
+export function harvest_files(site, harvest)
+{
+    const items = harvest_file_links(site, harvest).map( ({ address, label }) =>
+        `<li><a href="${escape_html(address)}">${escape_html(label)}</a></li>`
+    );
+    return items.length > 0 ? `<ul class="harvest-files">\n${items.join('\n')}\n</ul>` : '';
 }
 
 /** The abstract and the document, with the footnotes and the references. */

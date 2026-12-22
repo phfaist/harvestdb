@@ -97,6 +97,22 @@ Pages and layouts (Nunjucks, or Markdown with Nunjucks) can use:
 - `harvests | with_field("lean")`: the harvests that have a value for this field;
 - `h.title | flm | safe`: a field with inline FLM content, as HTML.
 
+To write your own HTML instead of that of `harvest_list`, `harvest_metadata`, and
+`harvest_files`, use the filters that return their data:
+
+- `h | harvest_address`: the address of the page of a harvest;
+- `h | harvest_fields`: the fields to display, `[{ name, label, filter, values }]`,
+  where `values` are HTML (use `safe`);
+- `h | harvest_file_links`: the PDF and the attachments, `[{ type, address, label }]`,
+  where `type` is `pdf` or `attachment`.
+
+For example, this lists the attachments without the PDF:
+
+```njk
+{% set files = h | harvest_file_links | groupby("type") %}
+{% for f in files.attachment %}<a href="{{ f.address }}">{{ f.label }}</a>{% endfor %}
+```
+
 Write addresses from the root of the site, such as `/h/ID/`. If `site_url` has a
 subfolder, the build adds it.
 
@@ -109,7 +125,7 @@ harvest, and links its page to the PDF. A PDF that fails is an error of the buil
 `--serve` does not build the PDFs: those of the last build remain, if any.
 
 Another site builder can use `load_harvests()` and the functions of
-`@phfaist/harvestdb/parts`, which return the HTML of the parts above.
+`@phfaist/harvestdb/parts`, which return the HTML and the data of the parts above.
 
 ## This package
 

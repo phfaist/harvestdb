@@ -51,9 +51,15 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
         };
     });
 
-    const { escape_html: _, ...shortcodes } = parts;
+    const {
+        escape_html: _, harvest_address, harvest_fields, harvest_file_links, ...shortcodes
+    } = parts;
     for (const [name, part] of Object.entries(shortcodes)) {
         eleventyConfig.addShortcode(name, (...args) => part(site, ...args));
+    }
+    // the parts that are data, not HTML
+    for (const [name, part] of Object.entries({ harvest_address, harvest_fields, harvest_file_links })) {
+        eleventyConfig.addFilter(name, (harvest) => part(site, harvest));
     }
     // a field with standalone FLM content, as HTML or 'text'
     eleventyConfig.addFilter(

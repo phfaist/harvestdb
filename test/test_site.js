@@ -113,6 +113,26 @@ test('images, and the listed attachments only', async (t) => {
     assert.doesNotMatch(page, />PDF</);
 });
 
+test('filters return the data of the parts, for templates with their own HTML', async (t) => {
+    const attachments = "[{file: 'a #1.md', label: 'A <b>'}]";
+    const { code, output, read } = await build(t, [CORN.replace('lean:', `attachments: ${attachments}\nlean:`)], {
+        site: 'site: { pdf: true }',
+        files: {
+            'bin/flm': FLM, 'data/0/a #1.md': '',
+            'site/_includes/harvestdb/harvest.njk': '{{ harvest | harvest_address }}\n'
+                + '{% for f in harvest | harvest_fields %}{% if f.name == "lean" %}'
+                + '{{ f.label }}: {{ f.values | join(",") | safe }}, {{ f.filter }}\n{% endif %}{% endfor %}'
+                + '{% for f in harvest | harvest_file_links %}{{ f.type }} {{ f.address }} {{ f.label }}\n{% endfor %}',
+        },
+    });
+    assert.equal(code, 0, output);
+    assert.equal(
+        await read('h/corn/index.html'),
+        '/h/corn/\nlean: Corn.lean, false\n'
+        + 'pdf /h/corn/corn.pdf PDF\nattachment /h/corn/files/a%20%231.md A &lt;b&gt;\n'
+    );
+});
+
 // stands for the program `flm`: prints its arguments, or fails for the harvest 1
 const FLM = `#!/bin/sh
 case "$2" in */1/*) echo 'a mistake' >&2; exit 1;; esac
