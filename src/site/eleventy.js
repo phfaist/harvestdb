@@ -11,6 +11,7 @@ import path from 'node:path';
 import { CONFIG_FILE_NAME, load_config } from '../config.js';
 import { load_harvests, reload_harvests, get_site_base } from '../db/index.js';
 import { SETTINGS_PATH } from '../db/flmsettings.js';
+import { collect_tags } from '../db/tags.js';
 import { build_pdfs } from '../pdf.js';
 import { write_site_files } from './files.js';
 import * as parts from './parts.js';
@@ -18,7 +19,7 @@ import { write_search_index } from './search.js';
 
 // The default pages and layouts, arranged as in the folder `site/` of a repository.
 const DEFAULTS_DIR = path.join(import.meta.dirname, 'defaults');
-const DEFAULT_PAGES = ['harvest', 'search'];
+const DEFAULT_PAGES = ['harvest', 'search', 'tags'];
 
 /** 11ty's own configuration. */
 export const config = {
@@ -43,10 +44,12 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
         } else {
             await reload_harvests(site.zoodb);
         }
+        const { tagging } = harvestdb_config;
         return {
             title: harvestdb_config.title ?? harvestdb_config.name,
             config: harvestdb_config,
             harvests: Object.values(site.zoodb.objects.harvest),
+            tags: tagging?.page ? collect_tags(site.zoodb, tagging) : [],
             zoodb: site.zoodb,
         };
     });
@@ -70,7 +73,7 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
         'with_field', (harvests, name) => harvests.filter( (h) => [h[name] ?? []].flat().length > 0 )
     );
 
-    add_defaults(eleventyConfig, default_pages);
+    add_defaults(eleventyConfig, default_pages, harvestdb_config);
 
     // Addresses start at the root of the site: add its subfolder, if any. The
     // local server has the site at its root.
@@ -99,9 +102,10 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
 }
 
 // Adds the pages and layouts of `defaults/`, except those that the repository
-// replaces with a file of its own (11ty would report an error if both exist), and
-// the pages that are `false` in `default_pages`.
-function add_defaults(eleventyConfig, default_pages)
+// replaces with a file of its own (11ty would report an error if both exist), the
+// pages that are `false` in `default_pages`, and the page of the tags if the
+// configuration does not enable it.
+function add_defaults(eleventyConfig, default_pages, { tagging })
 {
     for (const [page, value] of Object.entries(default_pages)) {
         if (!DEFAULT_PAGES.includes(page)) {
@@ -128,6 +132,9 @@ function add_defaults(eleventyConfig, default_pages)
     // a page can be replaced by a file of another type, such as `search.md`
     const own_pages = fs.readdirSync(input).map( (name) => name.split('.')[0] );
     for (const page of DEFAULT_PAGES) {
+        if (page === 'tags' && !tagging?.page) {
+            continue;
+        }
         if ((default_pages[page] ?? true) && !own_pages.includes(page)) {
             add(`${page}.njk`, `${page}.njk`);
         }

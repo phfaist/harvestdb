@@ -50,14 +50,24 @@ title: Rice
 See \\cite{myharvest:corn}.
 `;
 
-// `files`: other files by path. `entries`: source code of that key of the configuration.
-export async function make_repo(t, harvests, { settings = SETTINGS, files: other_files = {}, entries } = {})
+// `files`: other files by path. `entries`, `tagging`: source code of these keys of the
+// configuration. `fields`: source code to add to that key.
+export async function make_repo(
+    t, harvests, { settings = SETTINGS, files: other_files = {}, entries, tagging, fields } = {}
+)
 {
     const root_dir = await fs.mkdtemp(path.join(os.tmpdir(), 'harvestdb-test-'));
     t.after( () => fs.rm(root_dir, { recursive: true, maxRetries: 5 }) );
+    let config = CONFIG;
+    for (const [key, value] of Object.entries({ entries, tagging })) {
+        config = value ? config.replace('{\n', () => `{\n    ${key}: ${value},\n`) : config;
+    }
+    if (fields) {
+        config = config.replace('fields: {\n', () => `fields: {\n        ${fields},\n`);
+    }
     const files = {
         'package.json': '{"type": "module"}',
-        'harvestdb.config.js': entries ? CONFIG.replace('{\n', `{\n    entries: ${entries},\n`) : CONFIG,
+        'harvestdb.config.js': config,
         'flmextensions/flmsharedsettings.yaml': settings,
         ...Object.fromEntries(harvests.map( (text, i) => [`data/${i}/harvest.flm`, text] )),
         ...other_files,

@@ -14,9 +14,9 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
 
 // Builds the site in a process of its own, as 11ty uses the current folder.
 // Returns the exit code, the messages, and a function that reads a file of the site.
-async function build(t, harvests, { files, site = 'site: {}', options = '{}' } = {})
+async function build(t, harvests, { files, site = 'site: {}', options = '{}', ...repo } = {})
 {
-    const { root_dir } = await make_repo(t, harvests, { files: {
+    const { root_dir } = await make_repo(t, harvests, { ...repo, files: {
         'eleventy.config.js': `
             import harvestdb, { config } from ${JSON.stringify(PLUGIN)};
             export { config };
@@ -106,6 +106,50 @@ test('the authors', async (t) => {
     assert.match(corn, /<a href="mailto:a@b\.c">a@b\.c<\/a><\/div><div class="harvest-author-note">N</);
     assert.match(corn, /<li><div class="harvest-author-name">Bo<\/div><\/li>/);
     assert.doesNotMatch(await read('h/rice/index.html'), /harvest-author/);
+});
+
+const TAGGED = [
+    CORN.replace('title:', 'topics: [a & b, C++]\ntitle:'), RICE.replace('title:', 'topics: [C++]\ntitle:'),
+];
+const TOPICS = "topics: { type: 'array', items: { type: 'string' }, label: 'Topics' }";
+
+test('tagging', async (t) => {
+    const { code, output, read } = await build(t, TAGGED, { fields: TOPICS, tagging: "{ field: 'topics' }" });
+    assert.equal(code, 0, output);
+    assert.match(
+        await read('h/corn/index.html'),
+        /<dt>Topics<\/dt><dd data-pagefind-filter="Topics"><a href="\/sub\/tags\/#tag-a_\.26\._b">a &amp; b<\/a><\/dd>/
+    );
+    const page = await read('tags/index.html');
+    assert.match(page, /<h1>Topics<\/h1>/);
+    assert.match(page, /id="tag-a_\.26\._b">\s*<h2>a &amp; b<\/h2>/);
+    assert.match(page, /id="tag-C\.2b\.\.2b\.">\s*<h2>C\+\+<\/h2>[^]*\/sub\/h\/corn\/[^]*\/sub\/h\/rice\//);
+});
+
+test('tagging without the search or the page', async (t) => {
+    const without = (key) => build(t, TAGGED, { fields: TOPICS, tagging: `{ field: 'topics', ${key}: false }` });
+    const [search, page] = await Promise.all([without('search'), without('page')]);
+
+    assert.equal(search.code, 0, search.output);
+    assert.match(await search.read('h/rice/index.html'), /<dd><a href="[^"]*">C\+\+<\/a><\/dd>/);
+    await search.read('tags/index.html');
+
+    assert.equal(page.code, 0, page.output);
+    assert.match(await page.read('h/rice/index.html'), /<dd data-pagefind-filter="Topics">C\+\+<\/dd>/);
+    await assert.rejects(page.read('tags/index.html'));
+});
+
+test('no page of tags without tagging, or without tags', async (t) => {
+    const [plain, no_tags] = await Promise.all([
+        build(t, TAGGED, { fields: TOPICS }),
+        build(t, [CORN, RICE], { fields: TOPICS, tagging: "{ field: 'topics' }" }),
+    ]);
+    assert.equal(plain.code, 0, plain.output);
+    assert.match(await plain.read('h/rice/index.html'), /<dt>Topics<\/dt><dd>C\+\+<\/dd>/);
+    await assert.rejects(plain.read('tags/index.html'));
+
+    assert.equal(no_tags.code, 0, no_tags.output);
+    await assert.rejects(no_tags.read('tags/index.html'));
 });
 
 test('images, and the listed attachments only', async (t) => {

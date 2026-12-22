@@ -18,13 +18,21 @@ const SECTIONS = {
     site: {
         pdf: [is_boolean, 'true or false'],
     },
+    tagging: {
+        field: [is_string, 'a string'],
+        search: [is_boolean, 'true or false'],
+        page: [is_boolean, 'true or false'],
+    },
 };
 
 /**
  * Loads `harvestdb.config.js` from the root folder of a harvests repository.
  *
- * TODO: validate the keys other than `entries` and `site`, and accept functions
- * only at the documented keys (see `Config` in `index.d.ts`).
+ * The result has the default values of `tagging`, and the label of its field, if the
+ * file has this section.
+ *
+ * TODO: validate the keys other than `entries`, `site`, and `tagging`, and accept
+ * functions only at the documented keys (see `Config` in `index.d.ts`).
  */
 export async function load_config(root_dir)
 {
@@ -36,7 +44,37 @@ export async function load_config(root_dir)
     for (const [section, expected] of Object.entries(SECTIONS)) {
         check_section(section, config[section] ?? {}, expected);
     }
-    return { ...config, root_dir };
+    return { ...config, tagging: tagging_config(config), root_dir };
+}
+
+function tagging_config({ tagging, fields })
+{
+    if (tagging == null) {
+        return undefined;
+    }
+    const { field: name, search = true, page = true } = tagging;
+    if (name === undefined) {
+        throw new Error(`${CONFIG_FILE_NAME}: ‘tagging.field’ is missing`);
+    }
+    const field = Object.hasOwn(fields ?? {}, name) ? fields[name] : null;
+    if (field == null) {
+        throw new Error(
+            `${CONFIG_FILE_NAME}: ‘tagging.field’ is ‘${name}’, which ‘fields’ does not declare`
+        );
+    }
+    if (field.type !== 'array' || field.items?.type !== 'string' || field.items._flm) {
+        throw new Error(
+            `${CONFIG_FILE_NAME}: ‘fields.${name}’ must be a list of plain strings, as it holds `
+            + `the tags: { type: 'array', items: { type: 'string' } }`
+        );
+    }
+    if (field.filter !== undefined) {
+        throw new Error(
+            `${CONFIG_FILE_NAME}: ‘fields.${name}’ holds the tags: set ‘tagging.search’ instead `
+            + `of ‘fields.${name}.filter’`
+        );
+    }
+    return { field: name, label: field.label ?? name, search, page };
 }
 
 function check_section(section, values, expected)

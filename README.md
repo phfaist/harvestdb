@@ -47,6 +47,23 @@ The pages show these fields after the date. For the PDFs, list the fields to sho
 the setting `metadata_fields` of the template, in the repository's document style
 (`flmextensions/NAME/`).
 
+To tag the harvests with any strings, declare a field for the tags, under any name, and
+name it in the section `tagging`:
+
+```js
+fields: {
+    tags: { type: 'array', items: { type: 'string' }, label: 'Tags' },
+},
+tagging: {
+    field: 'tags',
+    search: true, // the search filters by tag (default)
+    page: true, // the page `/tags/` lists the harvests by tag (default)
+},
+```
+
+Without this section, there is no tagging, and a field named `tags` is an ordinary
+field.
+
 - The folder of a harvest can have any name; `harvest_id` sets the address of its
   page. A file outside these folders is an error. The key `entries` of the
   configuration changes the layout, such as to `data/NAME.flm`.
@@ -84,6 +101,7 @@ files below, in `src/site/defaults/`, which is arranged like `site/`:
 |---|---|
 | `search.njk` | the search page, `/search/` |
 | `harvest.njk` | makes a page for each harvest, `/h/ID/` |
+| `tags.njk` | the page of the tags, `/tags/`, if `tagging` enables it and a harvest has a tag |
 | `_includes/harvestdb/page.njk` | the layout of all pages |
 | `_includes/harvestdb/harvest.njk` | the layout of the pages of the harvests: what they show |
 
@@ -104,8 +122,11 @@ Pages and layouts (Nunjucks, or Markdown with Nunjucks) can use:
 
 - the data `harvestdb.title`, `harvestdb.harvests`, `harvestdb.config`, and
   `harvestdb.zoodb`;
+- `harvestdb.tags`: the tags, `[{ tag, anchor, harvests }]`, empty if the page of the
+  tags is not enabled;
 - `{% harvest_list harvestdb.harvests %}`: a list of links to harvests;
 - `{% harvest_search %}`: the search box;
+- `{% harvest_tags %}`: the harvests by tag;
 - `{% harvest_title h %}`, `{% harvest_authors h %}`, `{% harvest_metadata h %}`,
   `{% harvest_files h %}`, and `{% harvest_content h %}`: the parts of the page of a
   harvest `h`;
@@ -135,7 +156,7 @@ subfolder, the build adds it.
 
 The search uses [Pagefind](https://pagefind.app). It covers the harvests, and any
 element with the attribute `data-pagefind-body`. The fields declared with
-`filter: true` are filters.
+`filter: true` are filters, and so are the tags, unless `tagging.search` is `false`.
 
 With `site: { pdf: true }` in `harvestdb.config.js`, the build runs `flm` for each
 harvest, and links its page to the PDF. A PDF that fails is an error of the build.
@@ -151,7 +172,7 @@ bin/harvestdb.js        the command
 src/cli.js              the subcommands: init, check
 src/config.js           loads harvestdb.config.js
 src/db/                 loads the harvests with zoodb; the front matter schema;
-                        the citations; the citation style (CC BY-SA 3.0)
+                        the tags; the citations; the citation style (CC BY-SA 3.0)
 src/site/               the website: the 11ty plugin, the default pages, the parts of
                         the pages, the assets, the search index
 src/pdf.js              builds the PDFs with the `flm` program

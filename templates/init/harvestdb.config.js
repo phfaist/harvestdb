@@ -8,5 +8,10 @@ export default {
     // in the PDFs, see `metadata_fields` in `flmextensions/__NAME__/flmextension.yaml`.
     fields: {
         // keywords: { type: 'array', items: { type: 'string' }, label: 'Keywords', filter: true },
+        // tags: { type: 'array', items: { type: 'string' }, label: 'Tags' },
     },
+
+    // Tags, held by a field declared above: the search filters by tag, and the page
+    // `/tags/` lists the harvests by tag. `search: false` and `page: false` turn these off.
+    // tagging: { field: 'tags' },
 };

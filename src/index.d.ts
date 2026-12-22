@@ -54,6 +54,22 @@ export interface Config {
     fields?: Record<string, { label?: string; filter?: boolean; [schema_key: string]: unknown }>;
 
     /**
+     * Turns on tagging: the harvests have tags, which are any strings. Without this
+     * section, there is no tagging, and a field named `tags` is an ordinary field.
+     */
+    tagging?: {
+        /**
+         * The field that holds the tags, which `fields` declares as a list of strings,
+         * without `filter`.
+         */
+        field: string;
+        /** Whether the search filters by tag. Default: `true` */
+        search?: boolean;
+        /** Whether the site has the page `/tags/`, the harvests by tag. Default: `true` */
+        page?: boolean;
+    };
+
+    /**
      * Citation prefixes of this repository, such as `code` for `\cite{code:ID}`:
      * from the ID to the entry, as FLM text. The entries are kept for a day. If
      * the function throws an error, the citation is an error.

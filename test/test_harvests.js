@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { collect_tags } from '../src/db/tags.js';
 import { load_harvests } from '../src/index.js';
 import { CORN, RICE, make_repo } from './make_repo.js';
 
@@ -137,6 +138,42 @@ test('another layout', async (t) => {
 test('mistakes in ‘entries’ are errors', async (t) => {
     await assert.rejects(make_repo(t, [], { entries: '{ mach: /x/ }' }), /unknown key ‘entries\.mach’/);
     await assert.rejects(make_repo(t, [], { entries: "{ match: 'x' }" }), /‘entries\.match’ must be/);
+});
+
+test('mistakes in ‘tagging’ are errors', async (t) => {
+    const cases = [
+        ["{ field: 'colors', pages: true }", /unknown key ‘tagging\.pages’/],
+        ["{ field: 'colors', page: 1 }", /‘tagging\.page’ must be true or false/],
+        ['{}', /‘tagging\.field’ is missing/],
+        ["{ field: 'tags' }", /‘tags’, which ‘fields’ does not declare/],
+        ["{ field: 'date' }", /‘date’, which ‘fields’ does not declare/],
+        ["{ field: 'lean' }", /‘fields\.lean’ must be a list of plain strings/],
+        ["{ field: 'colors' }", /set ‘tagging\.search’ instead of ‘fields\.colors\.filter’/],
+    ];
+    for (const [tagging, message] of cases) {
+        await assert.rejects(make_repo(t, [], { tagging }), message, tagging);
+    }
+});
+
+test('the tags, with distinct anchors', async (t) => {
+    const with_tags = (harvest, yaml) => harvest.replace('title:', `topics: ${yaml}\ntitle:`);
+    const config = await make_repo(t, [
+        with_tags(CORN, "[C++, 'C', small codes, C]"), with_tags(RICE, '[small_codes, c, C, É]'),
+    ], { fields: "topics: { type: 'array', items: { type: 'string' } }", tagging: "{ field: 'topics' }" });
+    assert.deepEqual(config.tagging, { field: 'topics', label: 'topics', search: true, page: true });
+
+    const tags = collect_tags(await load_harvests(config), config.tagging);
+    const found = Object.fromEntries(tags.map( ({ tag, anchor, harvests }) =>
+        [tag, [anchor, ...harvests.map( (h) => h.harvest_id )]]
+    ));
+    assert.deepEqual(found, {
+        'c': ['tag-c', 'rice'],
+        'C': ['tag-C', 'corn', 'rice'],
+        'C++': ['tag-C.2b..2b.', 'corn'],
+        'É': ['tag-É', 'rice'],
+        'small codes': ['tag-small_codes', 'corn'],
+        'small_codes': ['tag-small.5f.codes', 'rice'],
+    });
 });
 
 const with_attachments = (yaml) => CORN.replace('lean:', `attachments: ${yaml}\nlean:`);

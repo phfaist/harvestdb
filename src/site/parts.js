@@ -7,6 +7,7 @@
 // `harvest_address`, `harvest_fields`, and `harvest_file_links`.
 
 import { harvest_attachments } from '../db/attachments.js';
+import { collect_tags, tag_anchor } from '../db/tags.js';
 import { pdf_file_name } from '../pdf.js';
 
 // The standard fields to display with those of the configuration. The title, the
@@ -79,17 +80,23 @@ export function harvest_list(site, harvests)
  * The front matter fields to display, the date and those of the configuration, as
  * an array of `{ name, label, filter, values }`. Fields without a value are left
  * out. `values` is an array of HTML; `filter` tells whether the search filters by
- * this field.
+ * this field. The tags are links to their place on the page of the tags, if the site
+ * has this page.
  */
 export function harvest_fields({ zoodb, config }, harvest)
 {
+    const { tagging } = config;
     return Object.entries({ ...STANDARD_FIELDS, ...config.fields })
-        .map( ([name, field]) => ({
-            name,
-            label: field.label ?? name,
-            filter: field.filter ?? false,
-            values: [harvest[name] ?? []].flat().map( (v) => field_value(v, zoodb) ),
-        }) )
+        .map( ([name, field]) => {
+            const is_tags = name === tagging?.field;
+            const to_html = is_tags && tagging.page ? tag_link : (v) => field_value(v, zoodb);
+            return {
+                name,
+                label: field.label ?? name,
+                filter: (is_tags ? tagging.search : field.filter) ?? false,
+                values: [harvest[name] ?? []].flat().map(to_html),
+            };
+        } )
         .filter( ({ values }) => values.length > 0 );
 }
 
@@ -102,6 +109,21 @@ export function harvest_metadata(site, harvest)
         return `<dt>${escape_html(label)}</dt>${items.join('')}`;
     } );
     return rows.length > 0 ? `<dl class="harvest-metadata">\n${rows.join('\n')}\n</dl>` : '';
+}
+
+function tag_link(tag)
+{
+    return `<a href="/tags/#${tag_anchor(tag)}">${escape_html(tag)}</a>`;
+}
+
+/** The content of the page of the tags, `/tags/`: the harvests by tag. */
+export function harvest_tags(site)
+{
+    const tags = site.config.tagging ? collect_tags(site.zoodb, site.config.tagging) : [];
+    return tags.map( ({ tag, anchor, harvests }) =>
+        `<section class="harvest-tag" id="${anchor}">\n<h2>${escape_html(tag)}</h2>\n`
+        + `${harvest_list(site, harvests)}\n</section>`
+    ).join('\n');
 }
 
 function field_value(value, zoodb)
