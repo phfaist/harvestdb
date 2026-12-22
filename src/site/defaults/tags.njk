@@ -2,9 +2,19 @@
 {
   layout: "harvestdb/page.njk",
   // no page as long as no harvest has a tag
-  permalink: ({ harvestdb }) => harvestdb.tags.length > 0 ? "tags/index.html" : false,
+  permalink: ({ harvestdb: { harvests, config } }) =>
+    harvests.some( (h) => h[config.tagging.field]?.length > 0 ) ? "tags/index.html" : false,
   eleventyComputed: { title: "{{ harvestdb.config.tagging.label | safe }}" },
 }
 ---
 <h1>{{ title }}</h1>
-{% harvest_tags %}
+{% for tag in harvestdb.harvests | harvest_tag_list %}
+<section class="harvest-tag" id="{{ tag | harvest_tag_anchor }}">
+<h2>{{ tag }}</h2>
+<ul class="harvest-list">
+{%- for h in harvestdb.harvests | with_tag(tag) %}
+<li><a href="{{ h | harvest_address }}">{{ h.title | flm | safe }}</a></li>
+{%- endfor %}
+</ul>
+</section>
+{% endfor %}

@@ -2,9 +2,53 @@
 layout: harvestdb/page.njk
 ---
 <article data-pagefind-body>
-<h1>{% harvest_title harvest %}</h1>
-{% harvest_authors harvest %}
-{% harvest_metadata harvest %}
-{% harvest_files harvest %}
-{% harvest_content harvest %}
+<h1>{{ harvest.title | flm | safe }}</h1>
+
+{% if harvest.author.length %}
+<ul class="harvest-authors">
+{% for author in harvest.author %}
+<li>
+<div class="harvest-author-name">{{ author.name | flm | safe }}</div>
+{% for affiliation in author.affiliation %}<div class="harvest-author-affiliation">{{ affiliation | flm | safe }}</div>
+{% endfor %}
+{% if author.email %}<div class="harvest-author-email"><a href="mailto:{{ author.email }}">{{ author.email }}</a></div>{% endif %}
+{% for note in author.note %}<div class="harvest-author-note">{{ note | flm | safe }}</div>
+{% endfor %}
+</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+{% set tagging = harvestdb.config.tagging %}
+{% set fields = harvest | harvest_fields %}
+{% if fields.length %}
+<dl class="harvest-metadata">
+{% for field in fields %}
+<dt>{{ field.label }}</dt>
+{% for value in field.values %}
+<dd{% if field.filter %} data-pagefind-filter="{{ field.label }}"{% endif %}>
+{%- if tagging.page and field.name == tagging.field -%}
+<a href="{{ value | harvest_tag_address }}">{{ value }}</a>
+{%- else -%}
+{{ value | harvest_value_html | safe }}
+{%- endif -%}
+</dd>
+{% endfor %}
+{% endfor %}
+</dl>
+{% endif %}
+
+{% set files = harvest | harvest_file_links %}
+{% if files.length %}
+<ul class="harvest-files">
+{% for file in files %}
+<li><a href="{{ file.address }}">{{ file.label }}</a></li>
+{% endfor %}
+</ul>
+{% endif %}
+
+{% set document = harvest | harvest_content %}
+{% if document.abstract %}<section class="harvest-abstract">{{ document.abstract | safe }}</section>{% endif %}
+{{ document.body | safe }}
+{{ document.endnotes | safe }}
 </article>

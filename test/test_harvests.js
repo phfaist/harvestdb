@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { collect_tags } from '../src/db/tags.js';
 import { load_harvests } from '../src/index.js';
+import * as parts from '../src/site/parts.js';
 import { CORN, RICE, make_repo } from './make_repo.js';
 
 function render(zoodb, fragment)
@@ -162,10 +162,12 @@ test('the tags, with distinct anchors', async (t) => {
     ], { fields: "topics: { type: 'array', items: { type: 'string' } }", tagging: "{ field: 'topics' }" });
     assert.deepEqual(config.tagging, { field: 'topics', label: 'topics', search: true, page: true });
 
-    const tags = collect_tags(await load_harvests(config), config.tagging);
-    const found = Object.fromEntries(tags.map( ({ tag, anchor, harvests }) =>
-        [tag, [anchor, ...harvests.map( (h) => h.harvest_id )]]
-    ));
+    const site = { config, zoodb: await load_harvests(config) };
+    const harvests = Object.values(site.zoodb.objects.harvest);
+    const found = Object.fromEntries(parts.harvest_tag_list(site, harvests).map( (tag) => [
+        tag,
+        [parts.harvest_tag_anchor(site, tag), ...parts.with_tag(site, harvests, tag).map( (h) => h.harvest_id )],
+    ]));
     assert.deepEqual(found, {
         'c': ['tag-c', 'rice'],
         'C': ['tag-C', 'corn', 'rice'],
@@ -174,6 +176,22 @@ test('the tags, with distinct anchors', async (t) => {
         'small codes': ['tag-small_codes', 'corn'],
         'small_codes': ['tag-small.5f.codes', 'rice'],
     });
+});
+
+test('the values of a field, and the harvests that have one', async (t) => {
+    const config = await make_repo(t, [CORN, RICE.replace('title:', 'colors: [white, blue]\ntitle:')]);
+    const site = { config, zoodb: await load_harvests(config) };
+    const harvests = Object.values(site.zoodb.objects.harvest);
+    const ids = (...args) => parts.with_field(site, harvests, ...args).map( (h) => h.harvest_id ).sort();
+
+    assert.deepEqual(parts.harvest_value_list(site, harvests, 'colors'), ['blue', 'white', 'yellow']);
+    assert.deepEqual(ids('colors', 'blue'), ['corn', 'rice']);
+    assert.deepEqual(ids('colors', 'white'), ['rice']);
+    assert.deepEqual(ids('lean'), ['corn']);
+    assert.deepEqual(ids('lean', 'Corn.lean'), ['corn']);
+    // without tagging
+    assert.deepEqual(parts.harvest_tag_list(site, harvests), []);
+    assert.deepEqual(parts.with_tag(site, harvests, 'blue'), []);
 });
 
 const with_attachments = (yaml) => CORN.replace('lean:', `attachments: ${yaml}\nlean:`);

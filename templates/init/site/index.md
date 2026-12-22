@@ -7,4 +7,8 @@ layout: harvestdb/page.njk
 
 ## Harvests
 
-{% harvest_list harvestdb.harvests %}
+<ul class="harvest-list">
+{%- for h in harvestdb.harvests %}
+<li><a href="{{ h | harvest_address }}">{{ h.title | flm | safe }}</a></li>
+{%- endfor %}
+</ul>

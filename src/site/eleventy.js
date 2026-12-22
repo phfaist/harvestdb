@@ -11,7 +11,6 @@ import path from 'node:path';
 import { CONFIG_FILE_NAME, load_config } from '../config.js';
 import { load_harvests, reload_harvests, get_site_base } from '../db/index.js';
 import { SETTINGS_PATH } from '../db/flmsettings.js';
-import { collect_tags } from '../db/tags.js';
 import { build_pdfs } from '../pdf.js';
 import { write_site_files } from './files.js';
 import * as parts from './parts.js';
@@ -44,33 +43,24 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
         } else {
             await reload_harvests(site.zoodb);
         }
-        const { tagging } = harvestdb_config;
         return {
             title: harvestdb_config.title ?? harvestdb_config.name,
             config: harvestdb_config,
             harvests: Object.values(site.zoodb.objects.harvest),
-            tags: tagging?.page ? collect_tags(site.zoodb, tagging) : [],
             zoodb: site.zoodb,
         };
     });
 
-    const {
-        escape_html: _, harvest_address, harvest_fields, harvest_file_links, ...shortcodes
-    } = parts;
-    for (const [name, part] of Object.entries(shortcodes)) {
-        eleventyConfig.addShortcode(name, (...args) => part(site, ...args));
+    const { harvestdb_head, harvest_search, ...filters } = parts;
+    for (const [name, part] of Object.entries({ harvestdb_head, harvest_search })) {
+        eleventyConfig.addShortcode(name, () => part(site));
     }
-    // the parts that are data, not HTML
-    for (const [name, part] of Object.entries({ harvest_address, harvest_fields, harvest_file_links })) {
-        eleventyConfig.addFilter(name, (harvest) => part(site, harvest));
+    for (const [name, part] of Object.entries(filters)) {
+        eleventyConfig.addFilter(name, (...args) => part(site, ...args));
     }
     // a field with standalone FLM content, as HTML or 'text'
     eleventyConfig.addFilter(
         'flm', (fragment, output = 'html') => site.zoodb.zoo_flm_engine.snippet(fragment, output)
-    );
-    // the harvests that have a value for a field
-    eleventyConfig.addFilter(
-        'with_field', (harvests, name) => harvests.filter( (h) => [h[name] ?? []].flat().length > 0 )
     );
 
     add_defaults(eleventyConfig, default_pages, harvestdb_config);

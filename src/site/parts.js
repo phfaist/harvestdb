@@ -1,28 +1,20 @@
-// The parts of the pages, as functions that return HTML. They do not depend on
-// the program that builds the site. The first argument is `{ zoodb, config }`.
-// Addresses start at the root of the site, such as `/h/ID/`.
+// What the templates use to show the harvests. These functions return data, or the HTML
+// of FLM content: the templates write all other HTML, so that a site can organize it
+// as it likes. The functions do not depend on the program that builds the site. The
+// first argument is `{ zoodb, config }`. Addresses start at the root of the site, such
+// as `/h/ID/`.
 //
-// The 11ty plugin makes each function a shortcode of the same name, except those
-// that return data for templates that write their own HTML, which it makes filters:
-// `harvest_address`, `harvest_fields`, and `harvest_file_links`.
+// The 11ty plugin makes each function a filter of the same name, except
+// `harvestdb_head` and `harvest_search`, which it makes shortcodes.
 
 import { harvest_attachments } from '../db/attachments.js';
-import { collect_tags, tag_anchor } from '../db/tags.js';
 import { pdf_file_name } from '../pdf.js';
 
 // The standard fields to display with those of the configuration. The title, the
-// authors, the abstract, and the attachments are parts of their own.
+// authors, the abstract, and the attachments are not in this list.
 const STANDARD_FIELDS = {
     date: { label: 'Date' },
 };
-
-export function escape_html(s)
-{
-    return String(s).replace(
-        /[&<>"']/g,
-        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    );
-}
 
 /** What the `<head>` of every page needs: styles, and the scripts for math. */
 export function harvestdb_head({ zoodb })
@@ -32,33 +24,67 @@ export function harvestdb_head({ zoodb })
 ${zoodb.zoo_flm_engine.html_scripts()}`;
 }
 
-/** The title of a harvest. */
-export function harvest_title({ zoodb }, harvest)
+/** The search box. The results appear below it. */
+export function harvest_search()
 {
-    return zoodb.zoo_flm_engine.snippet(harvest.title);
+    return '<div class="harvest-search"></div>'
+        + '<script type="module" src="/assets/search.js"></script>';
 }
 
-/** The authors of a harvest: the name, affiliations, email address, and notes of each. */
-export function harvest_authors({ zoodb }, harvest)
+// ---- lists of harvests
+
+/** The harvests that have a value for a field, or that have the given value. */
+export function with_field(_site, harvests, name, value)
 {
-    const line = (name, html) => `<div class="harvest-author-${name}">${html}</div>`;
-    const flm = (fragment) => zoodb.zoo_flm_engine.snippet(fragment);
-    const items = (harvest.author ?? []).map( ({ name, affiliation = [], email, note = [] }) => {
-        const lines = [
-            line('name', flm(name)),
-            ...affiliation.map( (text) => line('affiliation', flm(text)) ),
-            ...(email ? [line('email', email_link(email))] : []),
-            ...note.map( (text) => line('note', flm(text)) ),
-        ];
-        return `<li>${lines.join('')}</li>`;
+    return harvests.filter( (h) => {
+        const values = field_values(h, name);
+        return value === undefined ? values.length > 0 : values.includes(value);
     } );
-    return items.length > 0 ? `<ul class="harvest-authors">\n${items.join('\n')}\n</ul>` : '';
 }
 
-function email_link(email)
+/** All values of a field among the harvests, each once, in alphabetical order. */
+export function harvest_value_list(_site, harvests, name)
 {
-    return `<a href="mailto:${escape_html(encodeURI(email))}">${escape_html(email)}</a>`;
+    const values = new Set(harvests.flatMap( (h) => field_values(h, name) ));
+    return [...values].sort( (a, b) => String(a).localeCompare(String(b), 'en') );
 }
+
+/** The harvests that have a tag. */
+export function with_tag(site, harvests, tag)
+{
+    const { tagging } = site.config;
+    return tagging ? with_field(site, harvests, tagging.field, tag) : [];
+}
+
+/** All tags among the harvests, each once, in alphabetical order. */
+export function harvest_tag_list(site, harvests)
+{
+    const { tagging } = site.config;
+    return tagging ? harvest_value_list(site, harvests, tagging.field) : [];
+}
+
+// ---- tags
+
+/**
+ * The `id` of a tag on the page of the tags. Different tags have different ones: a
+ * space becomes `_`, and any other character that is not a letter, a digit, or a hyphen
+ * its code, as in `tag-C.2b..2b.` for `C++`.
+ */
+export function harvest_tag_anchor(_site, tag)
+{
+    const encoded = tag.replace(
+        /[^\p{L}\p{N}-]/gu, (c) => c === ' ' ? '_' : `.${c.codePointAt(0).toString(16)}.`
+    );
+    return `tag-${encoded}`;
+}
+
+/** The address of a tag: its place on the page of the tags. */
+export function harvest_tag_address(site, tag)
+{
+    return `/tags/#${harvest_tag_anchor(site, tag)}`;
+}
+
+// ---- a harvest
 
 /** The address of the page of a harvest. */
 export function harvest_address({ zoodb }, harvest)
@@ -66,67 +92,27 @@ export function harvest_address({ zoodb }, harvest)
     return zoodb.zoo_object_permalink('harvest', harvest.harvest_id);
 }
 
-/** A list of harvests, with links to their pages. */
-export function harvest_list(site, harvests)
-{
-    const items = harvests.map( (h) =>
-        `<li><a href="${harvest_address(site, h)}">`
-        + `${harvest_title(site, h)}</a></li>`
-    );
-    return `<ul class="harvest-list">\n${items.join('\n')}\n</ul>`;
-}
-
 /**
  * The front matter fields to display, the date and those of the configuration, as
  * an array of `{ name, label, filter, values }`. Fields without a value are left
- * out. `values` is an array of HTML; `filter` tells whether the search filters by
- * this field. The tags are links to their place on the page of the tags, if the site
- * has this page.
+ * out. `values` is an array, also for a field with one value: see
+ * `harvest_value_html()`. `filter` tells whether the search filters by this field.
  */
-export function harvest_fields({ zoodb, config }, harvest)
+export function harvest_fields({ config }, harvest)
 {
     const { tagging } = config;
     return Object.entries({ ...STANDARD_FIELDS, ...config.fields })
-        .map( ([name, field]) => {
-            const is_tags = name === tagging?.field;
-            const to_html = is_tags && tagging.page ? tag_link : (v) => field_value(v, zoodb);
-            return {
-                name,
-                label: field.label ?? name,
-                filter: (is_tags ? tagging.search : field.filter) ?? false,
-                values: [harvest[name] ?? []].flat().map(to_html),
-            };
-        } )
+        .map( ([name, field]) => ({
+            name,
+            label: field.label ?? name,
+            filter: (name === tagging?.field ? tagging.search : field.filter) ?? false,
+            values: field_values(harvest, name),
+        }) )
         .filter( ({ values }) => values.length > 0 );
 }
 
-/** The table of the fields of `harvest_fields()`. */
-export function harvest_metadata(site, harvest)
-{
-    const rows = harvest_fields(site, harvest).map( ({ label, filter, values }) => {
-        const attribute = filter ? ` data-pagefind-filter="${escape_html(label)}"` : '';
-        const items = values.map( (v) => `<dd${attribute}>${v}</dd>` );
-        return `<dt>${escape_html(label)}</dt>${items.join('')}`;
-    } );
-    return rows.length > 0 ? `<dl class="harvest-metadata">\n${rows.join('\n')}\n</dl>` : '';
-}
-
-function tag_link(tag)
-{
-    return `<a href="/tags/#${tag_anchor(tag)}">${escape_html(tag)}</a>`;
-}
-
-/** The content of the page of the tags, `/tags/`: the harvests by tag. */
-export function harvest_tags(site)
-{
-    const tags = site.config.tagging ? collect_tags(site.zoodb, site.config.tagging) : [];
-    return tags.map( ({ tag, anchor, harvests }) =>
-        `<section class="harvest-tag" id="${anchor}">\n<h2>${escape_html(tag)}</h2>\n`
-        + `${harvest_list(site, harvests)}\n</section>`
-    ).join('\n');
-}
-
-function field_value(value, zoodb)
+/** A value of a field as HTML: FLM content, or escaped text. */
+export function harvest_value_html({ zoodb }, value)
 {
     if (value === null || typeof value !== 'object') {
         return escape_html(value);
@@ -159,33 +145,37 @@ export function harvest_file_links(site, harvest)
     }) );
 }
 
-/** The list of the links of `harvest_file_links()`. */
-export function harvest_files(site, harvest)
-{
-    const items = harvest_file_links(site, harvest).map( ({ address, label }) =>
-        `<li><a href="${escape_html(address)}">${escape_html(label)}</a></li>`
-    );
-    return items.length > 0 ? `<ul class="harvest-files">\n${items.join('\n')}\n</ul>` : '';
-}
-
-/** The abstract and the document, with the footnotes and the references. */
+/**
+ * The FLM content of a harvest as HTML: `{ abstract, body, endnotes }`, where
+ * `endnotes` are the footnotes and the references of both others. A part that the
+ * harvest does not have is an empty string.
+ */
 export function harvest_content({ zoodb }, harvest)
 {
-    return zoodb.zoo_flm_engine.render_document({
-        compose: ({ rdrblock, endnotes }) => {
-            const abstract = harvest.abstract
-                ? `<section class="harvest-abstract">${rdrblock(harvest.abstract)}</section>\n`
-                : '';
-            return `${abstract}${rdrblock(harvest.body)}\n${endnotes()}`;
-        },
+    // One document, for the numbers of the footnotes and of the references. HTML
+    // cannot contain the separator.
+    const separator = '\0';
+    const [abstract, body, endnotes] = zoodb.zoo_flm_engine.render_document({
+        compose: ({ rdrblock, endnotes }) => [
+            harvest.abstract ? rdrblock(harvest.abstract) : '', rdrblock(harvest.body), endnotes(),
+        ].join(separator),
         // a section is <h2>: the title of the page is <h1>
         render_options: { html: { root_heading_level: 0 } },
-    }).html;
+    }).html.split(separator);
+    return { abstract, body, endnotes };
 }
 
-/** The search box. The results appear below it. */
-export function harvest_search()
+// ----
+
+function field_values(harvest, name)
 {
-    return '<div class="harvest-search"></div>'
-        + '<script type="module" src="/assets/search.js"></script>';
+    return [harvest[name] ?? []].flat();
+}
+
+function escape_html(s)
+{
+    return String(s).replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
 }

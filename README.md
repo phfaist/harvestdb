@@ -118,38 +118,52 @@ Any other file in `site/` is an additional page. With `layout: harvestdb/page.nj
 in its front matter, it has the site's layout; `nav: About` adds a link to it, with
 this text, at the top of every page.
 
-Pages and layouts (Nunjucks, or Markdown with Nunjucks) can use:
-
-- the data `harvestdb.title`, `harvestdb.harvests`, `harvestdb.config`, and
-  `harvestdb.zoodb`;
-- `harvestdb.tags`: the tags, `[{ tag, anchor, harvests }]`, empty if the page of the
-  tags is not enabled;
-- `{% harvest_list harvestdb.harvests %}`: a list of links to harvests;
-- `{% harvest_search %}`: the search box;
-- `{% harvest_tags %}`: the harvests by tag;
-- `{% harvest_title h %}`, `{% harvest_authors h %}`, `{% harvest_metadata h %}`,
-  `{% harvest_files h %}`, and `{% harvest_content h %}`: the parts of the page of a
-  harvest `h`;
-- `{% harvestdb_head %}`: the styles and scripts, for the `<head>` of a layout;
-- `harvests | with_field("lean")`: the harvests that have a value for this field;
-- `h.title | flm | safe`: a field with inline FLM content, as HTML. This includes the
-  name, the affiliations, and the notes of each author in `h.author`.
-
-To write your own HTML instead of that of `harvest_list`, `harvest_metadata`, and
-`harvest_files`, use the filters that return their data:
-
-- `h | harvest_address`: the address of the page of a harvest;
-- `h | harvest_fields`: the fields to display, `[{ name, label, filter, values }]`,
-  where `values` are HTML (use `safe`);
-- `h | harvest_file_links`: the PDF and the attachments, `[{ type, address, label }]`,
-  where `type` is `pdf` or `attachment`.
-
-For example, this lists the attachments without the PDF:
+Pages and layouts (Nunjucks, or Markdown with Nunjucks) write their own HTML, from data
+and filters. They have the data `harvestdb.title`, `harvestdb.harvests`,
+`harvestdb.config`, and `harvestdb.zoodb`. For example, this lists the harvests by tag:
 
 ```njk
-{% set files = h | harvest_file_links | groupby("type") %}
-{% for f in files.attachment %}<a href="{{ f.address }}">{{ f.label }}</a>{% endfor %}
+{% for tag in harvestdb.harvests | harvest_tag_list %}
+<h2 id="{{ tag | harvest_tag_anchor }}">{{ tag }}</h2>
+<ul>
+{% for h in harvestdb.harvests | with_tag(tag) %}
+<li><a href="{{ h | harvest_address }}">{{ h.title | flm | safe }}</a></li>
+{% endfor %}
+</ul>
+{% endfor %}
 ```
+
+Filters of a list of harvests, `harvestdb.harvests` or a part of it:
+
+- `harvests | harvest_tag_list`: all their tags, as strings;
+- `harvests | with_tag(tag)`: those that have this tag;
+- `harvests | harvest_value_list("status")`: all their values of a field;
+- `harvests | with_field("lean")`: those that have a value for this field, and
+  `with_field("status", "Draft")`: those that have this value.
+
+Filters of a harvest `h`, whose front matter fields are `h.date`, `h.author`, and so on:
+
+- `h | harvest_address`: the address of its page;
+- `h | harvest_fields`: the fields to display, `[{ name, label, filter, values }]`, where
+  `filter` tells whether the search filters by the field;
+- `h | harvest_file_links`: the PDF and the attachments, `[{ type, address, label }]`,
+  where `type` is `pdf` or `attachment`;
+- `h | harvest_content`: the document as HTML, `{ abstract, body, endnotes }`. A page
+  must show `endnotes`, the footnotes and the references, for their links to work.
+
+Other filters:
+
+- `h.title | flm | safe`: a field with inline FLM content, as HTML. This includes the
+  name, the affiliations, and the notes of each author in `h.author`;
+- `value | harvest_value_html | safe`: any value of `harvest_fields`, as HTML;
+- `tag | harvest_tag_address`: the address of a tag, its place on the page of the tags,
+  and `tag | harvest_tag_anchor`: its `id` there.
+
+Two shortcodes insert what the assets of harvestdb need: `{% harvestdb_head %}`, the
+styles and scripts, for the `<head>` of a layout, and `{% harvest_search %}`, the search
+box. The default layout of a harvest, `_includes/harvestdb/harvest.njk`, uses most of
+the filters. In a page or a layout of your own, put the attribute
+`data-pagefind-filter="LABEL"` on the values of the fields that have `filter`.
 
 Write addresses from the root of the site, such as `/h/ID/`. If `site_url` has a
 subfolder, the build adds it.
@@ -163,7 +177,7 @@ harvest, and links its page to the PDF. A PDF that fails is an error of the buil
 `--serve` does not build the PDFs: those of the last build remain, if any.
 
 Another site builder can use `load_harvests()` and the functions of
-`@phfaist/harvestdb/parts`, which return the HTML and the data of the parts above.
+`@phfaist/harvestdb/parts`, which are the filters and shortcodes above.
 
 ## This package
 
@@ -172,9 +186,9 @@ bin/harvestdb.js        the command
 src/cli.js              the subcommands: init, check
 src/config.js           loads harvestdb.config.js
 src/db/                 loads the harvests with zoodb; the front matter schema;
-                        the tags; the citations; the citation style (CC BY-SA 3.0)
-src/site/               the website: the 11ty plugin, the default pages, the parts of
-                        the pages, the assets, the search index
+                        the citations; the citation style (CC BY-SA 3.0)
+src/site/               the website: the 11ty plugin, the default pages, the
+                        filters, the assets, the search index
 src/pdf.js              builds the PDFs with the `flm` program
 flm/harvest/            the FLM extension `harvest`: base document settings
 templates/init/         the files of a new repository
