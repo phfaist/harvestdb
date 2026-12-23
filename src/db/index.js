@@ -1,8 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { parse as parse_yaml } from 'yaml';
-
 import { ZooDb, ZooDbDataLoaderHandler } from '@phfaist/zoodb';
 import { makeStandardZooDb } from '@phfaist/zoodb/std/stdzoodb';
 import { makeStandardYamlDbDataLoader } from '@phfaist/zoodb/std/stdyamldbdataloader';
@@ -10,10 +8,12 @@ import { use_flm_engine } from '@phfaist/zoodb/std/use_flm_engine';
 import { use_flm_processor } from '@phfaist/zoodb/std/use_flm_processor';
 import { format_diagnostic } from '@phfaist/zoodb/zooflm';
 
-import { check_attachments } from './attachments.js';
+import { check_files } from './attachments.js';
 import { harvests_citation_source, custom_citation_sources } from './citations.js';
+import { harvest_schema } from './fields.js';
 import { load_flm_settings } from './flmsettings.js';
 import { HarvestsLoader, harvest_files_config } from './loader.js';
+import { check_uses, stale_uses_warnings } from './uses.js';
 
 // Leaves it to the caller to print the error of a front matter that does not
 // match the schema: zoodb would print it too, with the whole document.
@@ -28,7 +28,8 @@ class HarvestsDb extends ZooDb
     async validate()
     {
         await super.validate();
-        await check_attachments(this);
+        await check_files(this);
+        check_uses(this);
     }
 }
 
@@ -44,7 +45,9 @@ const read_file = (name) => fs.readFileSync(path.join(import.meta.dirname, name)
  *
  * Throws an error if a front matter does not match the schema, if there is an
  * error in the FLM content, if a citation cannot be retrieved, if an attachment
- * does not exist, or if a file does not belong to any harvest. Prints the warnings, such as a reference to a label that does not exist.
+ * does not exist, if `uses` names a harvest or a label that does not exist, or if a
+ * file does not belong to any harvest. Prints the warnings, such as a reference to a
+ * label that does not exist.
  *
  * Labels are unique across the repository for now, such as
  * `thm:harvest-corn-2026-main` in the harvest `harvest-corn-2026`.
@@ -86,8 +89,9 @@ export async function load_harvests(config)
             },
         },
         zoo_permalinks: permalinks,
-        schemas: false, // loaded below, with the custom fields
+        schemas: false, // loaded below, with the fields of the configuration
     });
+    zoodb.harvestdb_config = config; // for the checks of validate()
     await zoodb.load_data({ schemas: { harvest: harvest_schema(config.fields) } });
 
     const loader = await makeStandardYamlDbDataLoader(zoodb, {
@@ -122,20 +126,8 @@ function print_warnings(zoodb)
         ...Object.values(zoodb.objects.harvest).flatMap( (h) => h._zoodb.flm_diagnostics ?? [] ),
         ...zoodb.zoo_flm_processor.diagnostics,
     ];
-    for (const warning of warnings) {
-        console.warn(format_diagnostic(warning));
+    for (const warning of [...warnings.map(format_diagnostic), ...stale_uses_warnings(zoodb)]) {
+        console.warn(warning);
     }
 }
 
-// The schema of a harvest, with the custom fields of `harvestdb.config.js`.
-function harvest_schema(fields = {})
-{
-    const schema = parse_yaml(read_file('schemas/harvest.yml'));
-    for (const [name, field] of Object.entries(fields)) {
-        if (Object.hasOwn(schema.properties, name)) {
-            throw new Error(`harvestdb.config.js: ‘fields.${name}’ is already a standard field`);
-        }
-        schema.properties[name] = field;
-    }
-    return schema;
-}

@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { repository_fields } from './db/fields.js';
+
 export const CONFIG_FILE_NAME = 'harvestdb.config.js';
 
 const is_string = (value) => typeof value === 'string';
@@ -28,8 +30,10 @@ const SECTIONS = {
 /**
  * Loads `harvestdb.config.js` from the root folder of a harvests repository.
  *
- * The result has the default values of `tagging`, and the label of its field, if the
- * file has this section.
+ * In the result, `fields` has the optional standard fields too, except those that the
+ * file removes or replaces, and `standard_fields` lists the names of these (see
+ * `repository_fields()`). `tagging` has its default values, and the label of its field,
+ * if the file has this section.
  *
  * TODO: validate the keys other than `entries`, `site`, and `tagging`, and accept
  * functions only at the documented keys (see `Config` in `index.d.ts`).
@@ -44,7 +48,8 @@ export async function load_config(root_dir)
     for (const [section, expected] of Object.entries(SECTIONS)) {
         check_section(section, config[section] ?? {}, expected);
     }
-    return { ...config, tagging: tagging_config(config), root_dir };
+    const { fields, standard_fields } = repository_fields(config.fields, CONFIG_FILE_NAME);
+    return { ...config, fields, standard_fields, tagging: tagging_config({ ...config, fields }), root_dir };
 }
 
 function tagging_config({ tagging, fields })
@@ -56,7 +61,7 @@ function tagging_config({ tagging, fields })
     if (name === undefined) {
         throw new Error(`${CONFIG_FILE_NAME}: ‘tagging.field’ is missing`);
     }
-    const field = Object.hasOwn(fields ?? {}, name) ? fields[name] : null;
+    const field = Object.hasOwn(fields, name) ? fields[name] : null;
     if (field == null) {
         throw new Error(
             `${CONFIG_FILE_NAME}: ‘tagging.field’ is ‘${name}’, which ‘fields’ does not declare`

@@ -21,7 +21,10 @@ layout: harvestdb/page.njk
 
 {% set tagging = harvestdb.config.tagging %}
 {% set fields = harvest | harvest_fields %}
-{% if fields.length %}
+{% set uses = harvest | harvest_uses %}
+{% set used_by = harvest | harvest_used_by %}
+{% set reviews = harvest | harvest_reviews %}
+{% if fields.length or uses.length or used_by.length or reviews.length %}
 <dl class="harvest-metadata">
 {% for field in fields %}
 <dt>{{ field.label }}</dt>
@@ -35,6 +38,28 @@ layout: harvestdb/page.njk
 </dd>
 {% endfor %}
 {% endfor %}
+{% if uses.length %}
+<dt>{{ harvestdb.config.fields.uses.label }}</dt>
+{% for use in uses %}
+<dd><a href="{{ use.harvest | harvest_address }}">{{ use.harvest.title | flm | safe }}</a>
+{%- if use.statement %}, <code>{{ use.statement }}</code>{% endif %}
+{%- if use.revision is defined %}, revision {{ use.revision }}{% endif %}
+{%- if use.note %}: {{ use.note }}{% endif %}</dd>
+{% endfor %}
+{% endif %}
+{% if used_by.length %}
+<dt>Used by</dt>
+{% for other in used_by %}
+<dd><a href="{{ other | harvest_address }}">{{ other.title | flm | safe }}</a></dd>
+{% endfor %}
+{% endif %}
+{% if reviews.length %}
+<dt>{{ harvestdb.config.fields.reviews.label }}</dt>
+{% for review in reviews %}
+<dd>{{ review.by }} ({{ review.type }}), {{ review.date }}
+{%- if review.scope %}, {{ review.scope }}{% endif %}: {{ review.outcome }}</dd>
+{% endfor %}
+{% endif %}
 </dl>
 {% endif %}
 
@@ -42,7 +67,9 @@ layout: harvestdb/page.njk
 {% if files.length %}
 <ul class="harvest-files">
 {% for file in files %}
-<li><a href="{{ file.address }}">{{ file.label }}</a></li>
+<li><a href="{{ file.address }}">{{ file.label }}</a>
+{%- if file.type == 'lean' %} (Lean: {{ 'statement and proof' if file.lean_type == 'both' else file.lean_type }}){% endif %}
+{%- if file.type == 'check' %} (check: <code>{{ file.run }}</code>{% if file.expect %}, which prints <code>{{ file.expect }}</code>{% endif %}){% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}

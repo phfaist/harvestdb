@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { harvest_attachments } from '../db/attachments.js';
+import { harvest_files } from '../db/attachments.js';
 
 const ASSETS_DIR = path.join(import.meta.dirname, 'assets');
 
 /**
  * Writes the files that the pages refer to: `assets/`, the images in `fig/`, and
- * the attachments in `h/ID/files/`.
+ * the files of the harvests (attachments, Lean files, checks) in `h/ID/files/`.
  */
 export async function write_site_files(zoodb, output_dir)
 {
@@ -29,7 +29,7 @@ export async function write_site_files(zoodb, output_dir)
     }
 
     for (const harvest of Object.values(zoodb.objects.harvest)) {
-        for (const { file, source_path } of harvest_attachments(harvest, zoodb)) {
+        for (const { file, source_path } of harvest_files(harvest, zoodb)) {
             await copy(source_path, 'h', harvest.harvest_id, 'files', file);
         }
     }

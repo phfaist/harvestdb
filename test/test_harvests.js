@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { load_harvests } from '../src/index.js';
 import * as parts from '../src/site/parts.js';
-import { CORN, RICE, make_repo } from './make_repo.js';
+import { CORN, RICE, WHEAT, make_repo, wheat_files } from './make_repo.js';
 
 function render(zoodb, fragment)
 {
@@ -17,7 +17,7 @@ test('loads the front matter and the document', async (t) => {
     const { corn, rice } = zoodb.objects.harvest;
 
     assert.deepEqual(Object.keys(zoodb.objects.harvest).sort(), ['corn', 'rice']);
-    assert.equal(corn.lean, 'Corn.lean');
+    assert.equal(corn.origin, 'Iowa');
     assert.equal(corn.body.source, CORN.split('---\n')[2]);
     assert.equal(rice.title.source, 'Rice');
 });
@@ -147,7 +147,7 @@ test('mistakes in ‘tagging’ are errors', async (t) => {
         ['{}', /‘tagging\.field’ is missing/],
         ["{ field: 'tags' }", /‘tags’, which ‘fields’ does not declare/],
         ["{ field: 'date' }", /‘date’, which ‘fields’ does not declare/],
-        ["{ field: 'lean' }", /‘fields\.lean’ must be a list of plain strings/],
+        ["{ field: 'origin' }", /‘fields\.origin’ must be a list of plain strings/],
         ["{ field: 'colors' }", /set ‘tagging\.search’ instead of ‘fields\.colors\.filter’/],
     ];
     for (const [tagging, message] of cases) {
@@ -187,14 +187,14 @@ test('the values of a field, and the harvests that have one', async (t) => {
     assert.deepEqual(parts.harvest_value_list(site, harvests, 'colors'), ['blue', 'white', 'yellow']);
     assert.deepEqual(ids('colors', 'blue'), ['corn', 'rice']);
     assert.deepEqual(ids('colors', 'white'), ['rice']);
-    assert.deepEqual(ids('lean'), ['corn']);
-    assert.deepEqual(ids('lean', 'Corn.lean'), ['corn']);
+    assert.deepEqual(ids('origin'), ['corn']);
+    assert.deepEqual(ids('origin', 'Iowa'), ['corn']);
     // without tagging
     assert.deepEqual(parts.harvest_tag_list(site, harvests), []);
     assert.deepEqual(parts.with_tag(site, harvests, 'blue'), []);
 });
 
-const with_attachments = (yaml) => CORN.replace('lean:', `attachments: ${yaml}\nlean:`);
+const with_attachments = (yaml) => CORN.replace('origin:', `attachments: ${yaml}\norigin:`);
 
 test('mistakes in the attachments are errors', async (t) => {
     const cases = [
@@ -202,7 +202,8 @@ test('mistakes in the attachments are errors', async (t) => {
         ['[{file: sub}]', /‘sub’ is not a file/],
         ['[{file: sub/../../../package.json}]', /not in the folder/],
         ['[{file: /etc/hosts}]', /not in the folder/],
-        ['[{label: x}]', /0\/harvest\.flm.*file/s],
+        ['[{description: x}]', /0\/harvest\.flm.*file/s],
+        ['[{file: sub/a, label: x}]', /0\/harvest\.flm.*label/s],
     ];
     for (const [yaml, message] of cases) {
         const config = await make_repo(t, [with_attachments(yaml)], { files: { 'data/0/sub/a': '' } });
@@ -220,4 +221,123 @@ test('the checks of the files apply to a reload', async (t) => {
     await fs.rm(path.join(config.root_dir, 'data/stray.md'));
     await fs.rm(path.join(config.root_dir, 'data/0/a.md'));
     await assert.rejects(zoodb.load(), /‘a\.md’ does not exist/);
+});
+
+test('the optional standard fields', async (t) => {
+    const config = await make_repo(t, [CORN, WHEAT], { files: wheat_files(1) });
+    const site = { config, zoodb: await load_harvests(config) };
+    const { corn, wheat } = site.zoodb.objects.harvest;
+
+    assert.deepEqual(parts.harvest_fields(site, wheat), [
+        { name: 'kind', label: 'Kind', filter: true, values: ['theorem'] },
+        { name: 'novelty', label: 'Novelty', filter: false, values: ['known'] },
+        { name: 'revision', label: 'Revision', filter: false, values: [2] },
+    ]);
+    assert.deepEqual(
+        parts.harvest_uses(site, wheat), [{ harvest: corn, statement: 'thm:corn-main', note: 'with n = 2' }]
+    );
+    assert.deepEqual(parts.harvest_used_by(site, corn), [wheat]);
+    assert.deepEqual(parts.harvest_used_by(site, wheat), []);
+    assert.deepEqual(parts.harvest_reviews(site, wheat).map( (review) => ({ ...review }) ), [
+        { by: 'Ada', type: 'human', date: '2026-12-20', scope: 'Section 1', outcome: 'no error found' },
+    ]);
+    assert.deepEqual(parts.harvest_file_links(site, wheat), [
+        {
+            type: 'lean', address: '/h/wheat/files/lean/Wheat.lean', label: 'Lean proof',
+            description: 'Lean proof', lean_type: 'both',
+        },
+        { type: 'check', address: '/h/wheat/files/check.py', label: 'check.py', run: 'python3 check.py', expect: 'OK' },
+        { type: 'attachment', address: '/h/wheat/files/cases.txt', label: 'The cases', description: 'The cases' },
+    ]);
+    assert.deepEqual(parts.harvest_uses(site, corn), []);
+    assert.deepEqual(parts.harvest_reviews(site, corn), []);
+});
+
+test('mistakes in the optional standard fields are errors', async (t) => {
+    const cases = [
+        ['kind: theorem', 'kind: lemma', /1\/harvest\.flm.*kind/s],
+        ['harvest: corn', 'harvest: rice', /1\/harvest\.flm’, ‘uses’: there is no harvest ‘rice’/],
+        ['harvest: corn', 'harvest: wheat', /‘uses’: ‘wheat’ is this harvest itself/],
+        ['thm:corn-main', 'thm:corn-other', /‘uses’: the harvest ‘corn’ has no label ‘thm:corn-other’/],
+        ['type: human', 'type: robot', /1\/harvest\.flm.*reviews/s],
+        [', outcome: no error found', '', /1\/harvest\.flm.*outcome/s],
+        ['lean_type: both', 'lean_type: sketch', /1\/harvest\.flm.*lean/s],
+        ['lean/Wheat.lean', 'lean/None.lean', /‘lean’: the file ‘lean\/None\.lean’ does not exist/],
+        ['run: python3 check.py, ', '', /1\/harvest\.flm.*run/s],
+        ['file: check.py', 'file: ../0/harvest.flm', /‘checks’: the file ‘\.\.\/0\/harvest\.flm’ is not in the folder/],
+    ];
+    for (const [from, to, message] of cases) {
+        assert.ok(WHEAT.includes(from), from);
+        const config = await make_repo(t, [CORN, WHEAT.replace(from, to)], { files: wheat_files(1) });
+        await assert.rejects(load_harvests(config), message, to);
+    }
+});
+
+test('the use of another revision than the current one is a warning', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const load = async (corn, used_revision) => load_harvests(await make_repo(t, [
+        corn, WHEAT.replace('statement:', `revision: ${used_revision}, statement:`),
+    ], { files: wheat_files(1) }));
+    const corn_3 = CORN.replace('title:', 'revision: 3\ntitle:');
+
+    await load(corn_3, '3');
+    await load(corn_3, "'3'");
+    assert.equal(warn.mock.callCount(), 0);
+    await load(corn_3, '2');
+    await load(CORN, '1');
+    assert.deepEqual(warn.mock.calls.map( (call) => call.arguments[0] ), [
+        '1/harvest.flm: warning: ‘uses’ names the revision 2 of ‘corn’, which is at the revision 3; '
+        + 'check the harvest again',
+        '1/harvest.flm: warning: ‘uses’ names the revision 1 of ‘corn’, which has no revision; '
+        + 'check the harvest again',
+    ]);
+});
+
+test('a repository can remove, change, or replace an optional standard field', async (t) => {
+    const load = async (fields, harvests) => {
+        const config = await make_repo(t, harvests, { fields, files: wheat_files(1) });
+        return { config, zoodb: await load_harvests(config) };
+    };
+
+    await assert.rejects(load('kind: false', [CORN, WHEAT]), /1\/harvest\.flm.*kind/s);
+
+    // only the label and the filter change
+    const changed = await load("kind: { label: 'Type', filter: false }", [CORN, WHEAT]);
+    assert.deepEqual(
+        parts.harvest_fields(changed, changed.zoodb.objects.harvest.wheat)[0],
+        { name: 'kind', label: 'Type', filter: false, values: ['theorem'] }
+    );
+    await assert.rejects(
+        load("kind: { label: 'Type' }", [CORN, WHEAT.replace('kind: theorem', 'kind: lemma')]),
+        /1\/harvest\.flm.*kind/s
+    );
+
+    // replaced: fields of the repository, with plain values, which come after the standard ones
+    const replaced = await load(
+        "lean: { type: 'string' }, uses: { type: 'string', label: 'Needs' }, "
+        + "kind: { type: 'array', items: { type: 'string' } }",
+        [CORN, RICE.replace('title:', 'lean: None.lean\nuses: corn\nkind: [a, b]\nrevision: 1\ntitle:')]
+    );
+    const { corn, rice } = replaced.zoodb.objects.harvest;
+    assert.deepEqual(replaced.config.standard_fields, ['novelty', 'revision', 'reviews', 'checks']);
+    assert.deepEqual(
+        parts.harvest_fields(replaced, rice).map( ({ label, values }) => [label, values] ),
+        [['Revision', [1]], ['lean', ['None.lean']], ['Needs', ['corn']], ['kind', ['a', 'b']]]
+    );
+    assert.deepEqual(parts.harvest_uses(replaced, rice), []);
+    assert.deepEqual(parts.harvest_used_by(replaced, corn), []);
+    assert.deepEqual(parts.harvest_file_links(replaced, rice), []);
+});
+
+test('mistakes in ‘fields’ are errors', async (t) => {
+    const cases = [
+        ['silo: false', /‘fields\.silo’ must be the declaration of a field$/],
+        ['silo: null', /‘fields\.silo’ must be the declaration of a field$/],
+        ['kind: true', /‘fields\.kind’ must be the declaration of a field, or false$/],
+        ["title: { type: 'string' }", /‘fields\.title’: the standard field ‘title’ cannot be changed/],
+        ['attachments: false', /the standard field ‘attachments’ cannot be changed/],
+    ];
+    for (const [fields, message] of cases) {
+        await assert.rejects(make_repo(t, [], { fields }), message, fields);
+    }
 });

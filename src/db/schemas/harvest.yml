@@ -1,8 +1,8 @@
-# DRAFT, for review: the standard front matter fields. These are only the fields
-# that harvestdb itself needs, and those that FLM predefines (`title`, `author`,
-# `date`, and, in a later version, `abstract`). The repository declares all others
-# with the key `fields` of `harvestdb.config.js`; a field that is not declared is an
-# error.
+# DRAFT, for review: the standard front matter fields that a repository cannot change.
+# These are only the fields that harvestdb itself needs, and those that FLM predefines
+# (`title`, `author`, `date`, and, in a later version, `abstract`). `fields.yml` has
+# the optional standard fields. The repository declares all others with the key
+# `fields` of `harvestdb.config.js`; a field that is not declared is an error.
 
 $schema: "http://json-schema.org/draft-06/schema"
 
@@ -48,7 +48,8 @@ properties:
     _flm: full
 
   # Files in the folder of the harvest to publish on its page. The other files in
-  # the folder are not published; images in the document need not be listed.
+  # the folder are not published, except those of the fields `lean` and `checks`
+  # (`fields.yml`); images in the document need not be listed.
   attachments:
     type: array
     items:
@@ -58,8 +59,8 @@ properties:
       properties:
         # path relative to the folder of the harvest, with `/` separators
         file: {type: string, minLength: 1}
-        # default: the path
-        label: {type: string}
+        # what the file is, in a few words: the text of its link. Default: the path
+        description: {type: string}
 
   # The settings of the `flm` program for this document. Not used here.
   flm:

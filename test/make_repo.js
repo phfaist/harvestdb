@@ -10,7 +10,7 @@ const CONFIG = `export default {
     name: 'test',
     title: 'A <test>',
     fields: {
-        lean: { type: 'string' },
+        origin: { type: 'string' },
         colors: { type: 'array', items: { type: 'string' }, label: 'Colors', filter: true },
     },
     citations: {
@@ -32,7 +32,7 @@ flm:
 export const CORN = `---
 harvest_id: corn
 title: 'Corn: $x^2$'
-lean: Corn.lean
+origin: Iowa
 colors: [yellow, blue]
 flm: {use: [myextension]}
 ---
@@ -49,6 +49,32 @@ title: Rice
 ---
 See \\cite{myharvest:corn}.
 `;
+
+// A harvest with the optional standard fields, which uses the harvest `corn`.
+export const WHEAT = `---
+harvest_id: wheat
+title: Wheat
+kind: theorem
+novelty: known
+revision: 2
+uses:
+  - {harvest: corn, statement: thm:corn-main, note: with n = 2}
+reviews:
+  - {by: Ada, type: human, date: 2026-12-20, scope: Section 1, outcome: no error found}
+lean:
+  - {file: lean/Wheat.lean, lean_type: both, description: Lean proof}
+checks:
+  - {file: check.py, run: python3 check.py, expect: OK}
+attachments:
+  - {file: cases.txt, description: The cases}
+---
+See \\cite{myharvest:corn}.
+`;
+
+/** The files of `WHEAT`, if it is the harvest `i` of `make_repo()`. */
+export const wheat_files = (i) => ({
+    [`data/${i}/lean/Wheat.lean`]: 'theorem', [`data/${i}/check.py`]: '', [`data/${i}/cases.txt`]: '',
+});
 
 // `files`: other files by path. `entries`, `tagging`: source code of these keys of the
 // configuration. `fields`: source code to add to that key.

@@ -40,9 +40,14 @@ export interface Config {
 
     /**
      * The front matter fields of this repository, in addition to the standard ones
-     * (`src/db/schemas/harvest.yml`): JSON Schema, a `label` for display, and
-     * whether the field is a `filter` of the search. They are displayed in this
-     * order, after the date.
+     * (`src/db/schemas/`): JSON Schema, a `label` for display, and whether the field
+     * is a `filter` of the search. They are displayed in this order, after the date
+     * and the optional standard fields.
+     *
+     * Under the name of an optional standard field (`fields.yml`, such as `kind`),
+     * `false` removes that field, a declaration with no other key than `label` and
+     * `filter` changes these, and any other declaration replaces the field with one of
+     * the repository. The standard fields of `harvest.yml` cannot be changed.
      *
      * For the website; the setting `metadata_fields` of the template
      * `technical-record` selects the fields that the PDFs show.
@@ -51,7 +56,7 @@ export interface Config {
      * to JSON Schemas), read the schemas from `flmsharedsettings.yaml`, and keep
      * only `label` and `filter` here.
      */
-    fields?: Record<string, { label?: string; filter?: boolean; [schema_key: string]: unknown }>;
+    fields?: Record<string, false | { label?: string; filter?: boolean; [schema_key: string]: unknown }>;
 
     /**
      * Turns on tagging: the harvests have tags, which are any strings. Without this

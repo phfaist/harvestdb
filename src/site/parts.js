@@ -7,14 +7,19 @@
 // The 11ty plugin makes each function a filter of the same name, except
 // `harvestdb_head` and `harvest_search`, which it makes shortcodes.
 
-import { harvest_attachments } from '../db/attachments.js';
+import { harvest_files } from '../db/attachments.js';
+import { is_standard_field } from '../db/fields.js';
+import { harvest_uses as declared_uses } from '../db/uses.js';
 import { pdf_file_name } from '../pdf.js';
 
-// The standard fields to display with those of the configuration. The title, the
-// authors, the abstract, and the attachments are not in this list.
-const STANDARD_FIELDS = {
+// The field to display before those of the configuration.
+const DATE_FIELD = {
     date: { label: 'Date' },
 };
+
+// The optional standard fields whose values are not plain: other functions than
+// `harvest_fields()` return them.
+const STRUCTURED_FIELDS = ['uses', 'reviews', 'lean', 'checks'];
 
 /** What the `<head>` of every page needs: styles, and the scripts for math. */
 export function harvestdb_head({ zoodb })
@@ -93,15 +98,20 @@ export function harvest_address({ zoodb }, harvest)
 }
 
 /**
- * The front matter fields to display, the date and those of the configuration, as
- * an array of `{ name, label, filter, values }`. Fields without a value are left
- * out. `values` is an array, also for a field with one value: see
- * `harvest_value_html()`. `filter` tells whether the search filters by this field.
+ * The front matter fields to display as plain values: the date, the optional standard
+ * fields `kind`, `novelty`, and `revision`, and those of the repository, as an array
+ * of `{ name, label, filter, values }`. Fields without a value are left out. `values`
+ * is an array, also for a field with one value: see `harvest_value_html()`. `filter`
+ * tells whether the search filters by this field.
+ *
+ * The title, the authors, the abstract, and the fields of `harvest_uses()`,
+ * `harvest_reviews()`, and `harvest_file_links()` are not in this list.
  */
 export function harvest_fields({ config }, harvest)
 {
     const { tagging } = config;
-    return Object.entries({ ...STANDARD_FIELDS, ...config.fields })
+    return Object.entries({ ...DATE_FIELD, ...config.fields })
+        .filter( ([name]) => !(STRUCTURED_FIELDS.includes(name) && is_standard_field(config, name)) )
         .map( ([name, field]) => ({
             name,
             label: field.label ?? name,
@@ -124,24 +134,50 @@ export function harvest_value_html({ zoodb }, value)
 }
 
 /**
- * The PDF, if the site has PDFs, and the attachments, as an array of
- * `{ type, address, label }`, where `type` is `pdf` or `attachment`. The address
- * is encoded; the label is plain text.
+ * What the harvest declares that it uses, from the field `uses`: an array of
+ * `{ harvest, statement, revision, note }`, where `harvest` is the other harvest, and
+ * the other keys are those of the entry, if given.
+ */
+export function harvest_uses({ zoodb }, harvest)
+{
+    return declared_uses(harvest, zoodb);
+}
+
+/** The harvests that declare that they use this one. */
+export function harvest_used_by({ zoodb }, harvest)
+{
+    return Object.values(zoodb.objects.harvest).filter(
+        (other) => declared_uses(other, zoodb).some( (use) => use.harvest === harvest )
+    );
+}
+
+/** The reviews of the harvest, from the field `reviews`: its entries. */
+export function harvest_reviews({ config }, harvest)
+{
+    return is_standard_field(config, 'reviews') ? harvest.reviews ?? [] : [];
+}
+
+/**
+ * The PDF, if the site has PDFs, and the files of the fields `lean`, `checks`, and
+ * `attachments`, in this order, as an array of `{ type, address, label, ... }`, where
+ * `type` is `pdf`, `lean`, `check`, or `attachment`. The address is encoded. The label
+ * is plain text: the description of the file, or its path. The other keys are those of
+ * the entry: `lean_type` for a Lean file, and `run` and `expect` for a check.
  */
 export function harvest_file_links(site, harvest)
 {
     const { zoodb, config } = site;
-    const files = harvest_attachments(harvest, zoodb).map(
-        ({ file, label }) => ({ type: 'attachment', file: `files/${file}`, label })
+    const files = harvest_files(harvest, zoodb).map(
+        ({ field, source_path, file, ...entry }) =>
+            ({ ...entry, path: `files/${file}`, label: entry.description ?? file })
     );
     if (config.site?.pdf) {
-        files.unshift({ type: 'pdf', file: pdf_file_name(harvest), label: 'PDF' });
+        files.unshift({ type: 'pdf', path: pdf_file_name(harvest), label: 'PDF' });
     }
     const page = harvest_address(site, harvest);
-    return files.map( ({ type, file, label }) => ({
-        type,
-        address: page + file.split('/').map(encodeURIComponent).join('/'),
-        label,
+    return files.map( ({ path, ...file }) => ({
+        ...file,
+        address: page + path.split('/').map(encodeURIComponent).join('/'),
     }) );
 }
 

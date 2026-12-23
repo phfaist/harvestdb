@@ -34,8 +34,48 @@ are installed. It needs a `node_modules` folder: npm always creates one; yarn ne
 
 A harvest is an FLM document. Its front matter has the standard fields of
 `src/db/schemas/harvest.yml`: `harvest_id` and `title`, which are required, `author`,
-`date`, `abstract`, `attachments`, and `flm`. The repository declares any other field in
-`harvestdb.config.js`, with a JSON Schema; a field that is not declared is an error:
+`date`, `abstract`, `attachments`, and `flm`. It can have the optional standard fields
+of `src/db/schemas/fields.yml`, which state what the harvest is, how far it was
+checked, and what it relies on:
+
+```yaml
+kind: theorem
+novelty: known
+revision: 2
+uses:
+  - {harvest: singleton-bound, statement: thm:singleton-bound-main, revision: 1}
+reviews:
+  - {by: Ada Lovelace, type: human, date: 2026-12-20, scope: Section 2, outcome: no error found}
+lean:
+  - {file: lean/Main.lean, lean_type: statement, description: Statement of the theorem}
+checks:
+  - {file: check.py, run: python3 check.py, expect: all 15 cases pass, description: The cases with n = 5}
+attachments:
+  - {file: cases.txt, description: The cases}
+```
+
+| Field | Value |
+|---|---|
+| `kind` | `theorem`, `conjecture`, `construction`, `observation`, `counterexample`, `definition`, or `report`. A report is an account of work that did not reach a result of another kind, such as an approach that failed: it states what was learned, and why the approach failed |
+| `novelty` | `known`, with the source cited in the document, or `new`, if the authors searched for an earlier source and found none |
+| `revision` | a number or a name, which changes each time the harvest does |
+| `uses` | the results of other harvests that this one relies on. `harvest` is the ID of the other harvest; optionally, `statement` is the label of the statement used, `revision` the revision of the other harvest that this one was written with, and `note` how the result is used |
+| `reviews` | one entry for each review: `by`, a model or a person, `type`, which is `ai` or `human`, `date`, and `outcome`; optionally `scope`, what was reviewed, if not the whole harvest |
+| `lean` | the Lean files that formalize the result. `lean_type` tells what a file has of it: `statement`, without a proof, `proof`, of a statement in another file, or `both` |
+| `checks` | the programs that check the result, or the part of it that `description` states. `run` is the command, to run in the folder of the harvest: it exits with the status 0 if the check passes. Optionally, `expect` is text that its output then contains |
+
+`attachments`, `lean`, and `checks` list files in the folder of the harvest, each with
+`file` and, optionally, a `description` in a few words. These files are published with
+the harvest, under the same paths in `/h/ID/files/`; the others are not. If a check needs
+other files, list them in `attachments`. Images in the document need not be listed.
+harvestdb does not run the checks.
+
+`uses` is what the authors declare: an error reports a harvest or a label that does not
+exist, and a warning a `revision` that is not the current one of the other harvest, which
+has changed since. Nothing tells whether the list is complete.
+
+The repository declares any other field in `harvestdb.config.js`, with a JSON Schema; a
+field that is not declared is an error:
 
 ```js
 fields: {
@@ -43,9 +83,22 @@ fields: {
 },
 ```
 
-The pages show these fields after the date. For the PDFs, list the fields to show in
-the setting `metadata_fields` of the template, in the repository's document style
-(`flmextensions/NAME/`).
+Under the name of an optional standard field, `fields` changes that field:
+
+```js
+fields: {
+    reviews: false, // removes the field
+    novelty: { label: 'In the literature', filter: true }, // changes only these two keys
+    kind: { enum: ['theorem', 'algorithm'], label: 'Kind' }, // replaces the field
+},
+```
+
+A field that replaces a standard one is a field of the repository like any other: a
+`lean` that is a text, for example, does not name a file to publish.
+
+The pages show the optional standard fields, then those of the repository, after the
+date. For the PDFs, list the fields to show in the setting `metadata_fields` of the
+template, in the repository's document style (`flmextensions/NAME/`).
 
 To tag the harvests with any strings, declare a field for the tags, under any name, and
 name it in the section `tagging`:
@@ -71,9 +124,6 @@ field.
   name, or a map with `name` and, optionally, `affiliation`, `email`, and `note`.
   `affiliation` and `note` are each one text or a list. In templates, it is always a
   list of maps, where `affiliation` and `note`, if given, are lists.
-- `attachments` lists the files of the folder to publish with the harvest, such as
-  `{file: Proof.lean, label: Lean proof}`. The others are not published. Images in
-  the document need not be listed.
 - Labels are unique across the repository, such as `thm:harvest-corn-2026-main`.
 - `\cite{PREFIX:ID}` cites another harvest; `flmsharedsettings.yaml` sets the prefix
   (`features.harvest.cite_prefix`), for both the PDFs and the website.
@@ -144,10 +194,17 @@ Filters of a list of harvests, `harvestdb.harvests` or a part of it:
 Filters of a harvest `h`, whose front matter fields are `h.date`, `h.author`, and so on:
 
 - `h | harvest_address`: the address of its page;
-- `h | harvest_fields`: the fields to display, `[{ name, label, filter, values }]`, where
-  `filter` tells whether the search filters by the field;
-- `h | harvest_file_links`: the PDF and the attachments, `[{ type, address, label }]`,
-  where `type` is `pdf` or `attachment`;
+- `h | harvest_fields`: the fields to display as plain values, `[{ name, label, filter,
+  values }]`, where `filter` tells whether the search filters by the field. These are the
+  date, `kind`, `novelty`, `revision`, and the fields of the repository;
+- `h | harvest_uses`: what it declares in `uses`, `[{ harvest, statement, revision,
+  note }]`, where `harvest` is the other harvest, and `h | harvest_used_by`: the harvests
+  that declare that they use it;
+- `h | harvest_reviews`: the entries of `reviews`;
+- `h | harvest_file_links`: the PDF, the Lean files, the checks, and the attachments,
+  `[{ type, address, label, ... }]`, where `type` is `pdf`, `lean`, `check`, or
+  `attachment`, and `label` is the description of the file, or its path. A Lean file
+  has `lean_type`, and a check has `run` and, if given, `expect`;
 - `h | harvest_content`: the document as HTML, `{ abstract, body, endnotes }`. A page
   must show `endnotes`, the footnotes and the references, for their links to work.
 
@@ -185,7 +242,7 @@ Another site builder can use `load_harvests()` and the functions of
 bin/harvestdb.js        the command
 src/cli.js              the subcommands: init, check
 src/config.js           loads harvestdb.config.js
-src/db/                 loads the harvests with zoodb; the front matter schema;
+src/db/                 loads the harvests with zoodb; the front matter schemas;
                         the citations; the citation style (CC BY-SA 3.0)
 src/site/               the website: the 11ty plugin, the default pages, the
                         filters, the assets, the search index

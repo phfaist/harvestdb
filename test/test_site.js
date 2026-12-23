@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CORN, RICE, make_repo } from './make_repo.js';
+import { CORN, RICE, WHEAT, make_repo, wheat_files } from './make_repo.js';
 
 const ELEVENTY = fileURLToPath(new URL('../cmd.cjs', import.meta.resolve('@11ty/eleventy')));
 const PLUGIN = import.meta.resolve('../src/site/eleventy.js');
@@ -58,7 +58,7 @@ test('the default pages, and a page of the repository', async (t) => {
     assert.match(about, /<a href="\/sub\/h\/corn\/">corn</);
 
     const corn = await read('h/corn/index.html');
-    assert.match(corn, /<dt>lean<\/dt>\s*<dd>Corn\.lean<\/dd>/);
+    assert.match(corn, /<dt>origin<\/dt>\s*<dd>Iowa<\/dd>/);
     assert.match(corn, /<dt>Colors<\/dt>(\s*<dd data-pagefind-filter="Colors">(yellow|blue)<\/dd>){2}/);
     assert.match(corn, /href="#theorem-1"/);
     assert.match(corn, /surface code\./); // in the references
@@ -74,7 +74,7 @@ test('the default pages, and a page of the repository', async (t) => {
 test('the repository can replace pages and layouts', async (t) => {
     const { code, output, read } = await build(t, [CORN, RICE], { files: {
         'site/index.md': '---\nlayout: harvestdb/page.njk\n---\n'
-            + `# Mine\n\n${harvest_list('harvestdb.harvests | with_field("lean")')}\n`,
+            + `# Mine\n\n${harvest_list('harvestdb.harvests | with_field("origin")')}\n`,
         'site/_includes/harvestdb/harvest.njk': 'My page: {{ harvest.title | flm | safe }}',
     } });
     assert.equal(code, 0, output);
@@ -102,7 +102,7 @@ test('the repository can leave out default pages', async (t) => {
 
 test('the authors', async (t) => {
     const author = "[{name: '\\emph{Ada}', affiliation: [X & Y, Z], email: a@b.c, note: N}, Bo]";
-    const { code, output, read } = await build(t, [CORN.replace('lean:', `author: ${author}\nlean:`), RICE]);
+    const { code, output, read } = await build(t, [CORN.replace('origin:', `author: ${author}\norigin:`), RICE]);
     assert.equal(code, 0, output);
     const corn = await read('h/corn/index.html');
     assert.match(corn, /<div class="harvest-author-name"><em[^>]*>Ada<\/em><\/div>/);
@@ -157,8 +157,8 @@ test('no page of tags without tagging, or without tags', async (t) => {
 });
 
 test('images, and the listed attachments only', async (t) => {
-    const attachments = "[{file: 'lean/A #1.lean', label: 'Lean <proof>'}, {file: notes.md}]";
-    const corn = CORN.replace('lean:', `attachments: ${attachments}\nlean:`)
+    const attachments = "[{file: 'lean/A #1.lean', description: 'Lean <proof>'}, {file: notes.md}]";
+    const corn = CORN.replace('origin:', `attachments: ${attachments}\norigin:`)
         + '\n\\begin{figure}\\includegraphics{pic.svg}\\end{figure}\n';
     const { code, output, read } = await build(t, [corn], { files: {
         'data/0/lean/A #1.lean': 'proof', 'data/0/notes.md': '', 'data/0/draft.md': '',
@@ -175,13 +175,13 @@ test('images, and the listed attachments only', async (t) => {
 });
 
 test('the filters of a harvest', async (t) => {
-    const attachments = "[{file: 'a #1.md', label: 'A <b>'}]";
-    const { code, output, read } = await build(t, [CORN.replace('lean:', `attachments: ${attachments}\nlean:`)], {
+    const attachments = "[{file: 'a #1.md', description: 'A <b>'}]";
+    const { code, output, read } = await build(t, [CORN.replace('origin:', `attachments: ${attachments}\norigin:`)], {
         site: 'site: { pdf: true }',
         files: {
             'bin/flm': FLM, 'data/0/a #1.md': '',
             'site/_includes/harvestdb/harvest.njk': '{{ harvest | harvest_address }}\n'
-                + '{% for f in harvest | harvest_fields %}{% if f.name == "lean" %}'
+                + '{% for f in harvest | harvest_fields %}{% if f.name == "origin" %}'
                 + '{{ f.label }}: {{ f.values | join(",") }}, {{ f.filter }}\n{% endif %}{% endfor %}'
                 + '{% for f in harvest | harvest_file_links %}{{ f.type }} {{ f.address }} {{ f.label }}\n{% endfor %}',
         },
@@ -189,7 +189,7 @@ test('the filters of a harvest', async (t) => {
     assert.equal(code, 0, output);
     assert.equal(
         await read('h/corn/index.html'),
-        '/h/corn/\nlean: Corn.lean, false\n'
+        '/h/corn/\norigin: Iowa, false\n'
         + 'pdf /h/corn/corn.pdf PDF\nattachment /h/corn/files/a%20%231.md A &lt;b&gt;\n'
     );
 });
@@ -226,4 +226,33 @@ test('a mistake in a harvest is an error of the build', async (t) => {
     const { code, output } = await build(t, [CORN.replace('surface', 'nope')]);
     assert.notEqual(code, 0);
     assert.match(output, /code:nope/);
+});
+
+test('the optional standard fields, on the pages of the harvests', async (t) => {
+    const { code, output, read } = await build(t, [CORN, WHEAT, RICE], { files: wheat_files(1) });
+    assert.equal(code, 0, output);
+
+    const wheat = await read('h/wheat/index.html');
+    assert.match(wheat, /<dt>Kind<\/dt>\s*<dd data-pagefind-filter="Kind">theorem<\/dd>/);
+    assert.match(wheat, /<dt>Revision<\/dt>\s*<dd>2<\/dd>/);
+    assert.match(
+        wheat,
+        /<dt>Uses<\/dt>\s*<dd><a href="\/sub\/h\/corn\/">Corn: [^]*?<\/a>, <code>thm:corn-main<\/code>: with n = 2<\/dd>/
+    );
+    assert.match(wheat, /<dt>Reviews<\/dt>\s*<dd>Ada \(human\), 2026-12-20, Section 1: no error found<\/dd>/);
+    assert.match(wheat, /files\/lean\/Wheat\.lean">Lean proof<\/a> \(Lean: statement and proof\)<\/li>/);
+    assert.match(
+        wheat,
+        /files\/check\.py">check\.py<\/a> \(check: <code>python3 check\.py<\/code>, which prints <code>OK<\/code>\)<\/li>/
+    );
+    assert.match(wheat, /files\/cases\.txt">The cases<\/a><\/li>/);
+    assert.doesNotMatch(wheat, /Used by/);
+    assert.equal(await read('h/wheat/files/lean/Wheat.lean'), 'theorem');
+    await read('h/wheat/files/check.py');
+    await read('h/wheat/files/cases.txt');
+
+    const corn = await read('h/corn/index.html');
+    assert.match(corn, /<dt>Used by<\/dt>\s*<dd><a href="\/sub\/h\/wheat\/">Wheat<\/a><\/dd>/);
+    assert.doesNotMatch(corn, /<dt>(Uses|Reviews)</);
+    assert.doesNotMatch(await read('h/rice/index.html'), /<dl|harvest-files/);
 });

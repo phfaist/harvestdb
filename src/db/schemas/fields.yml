@@ -1,0 +1,102 @@
+# DRAFT, for review: the optional standard front matter fields. Each is declared as in
+# the key `fields` of `harvestdb.config.js`: a JSON Schema, a `label` for display, and
+# whether the field is a `filter` of the search. There, a repository can replace or
+# remove each of them (`src/db/fields.js`). The pages show them in this order, after
+# the date.
+
+# What the harvest is. A `report` is an account of work that did not reach a result of
+# another kind, such as an approach that failed: it states what was learned, and why
+# the approach failed.
+kind:
+  type: string
+  enum: [theorem, conjecture, construction, observation, counterexample, definition, report]
+  label: Kind
+  filter: true
+
+# Whether the result is in the literature: `known`, with the source cited in the
+# document, or `new`, if the authors searched for an earlier source and found none.
+novelty:
+  type: string
+  enum: [known, new]
+  label: Novelty
+
+# Changes each time the harvest does.
+revision:
+  type: [string, number]
+  label: Revision
+
+# The results of other harvests that this one relies on. The authors declare them:
+# harvestdb checks that each one exists (`src/db/uses.js`), and nothing checks that the
+# list is complete.
+uses:
+  type: array
+  label: Uses
+  items:
+    type: object
+    required: ['harvest']
+    additionalProperties: false
+    properties:
+      # the `harvest_id` of the other harvest
+      harvest: {type: string}
+      # the label of the statement used, such as `thm:corn-main`
+      statement: {type: string}
+      # the revision of the other harvest that this one was written with
+      revision: {type: [string, number]}
+      # how the result is used
+      note: {type: string}
+
+# The reviews of the harvest, one entry for each.
+reviews:
+  type: array
+  label: Reviews
+  items:
+    type: object
+    required: ['by', 'type', 'date', 'outcome']
+    additionalProperties: false
+    properties:
+      # the reviewer: the name of a model or of a person
+      by: {type: string}
+      type: {enum: [ai, human]}
+      # such as 2026-12-20
+      date: {type: string}
+      # what was reviewed. Default: the whole harvest
+      scope: {type: string}
+      # such as `no error found`
+      outcome: {type: string}
+
+# `lean` and `checks` list files in the folder of the harvest, as `attachments` does
+# (`harvest.yml`), with the same keys `file` and `description`. All are published.
+
+# The Lean files that formalize the result.
+lean:
+  type: array
+  label: Lean
+  items:
+    type: object
+    required: ['file', 'lean_type']
+    additionalProperties: false
+    properties:
+      file: {type: string, minLength: 1}
+      description: {type: string}
+      # what the file has of the result: its statement without a proof, the proof of a
+      # statement in another file, or both
+      lean_type: {enum: [statement, proof, both]}
+
+# The programs that check the result, or a part of it that `description` states.
+# harvestdb does not run them.
+checks:
+  type: array
+  label: Checks
+  items:
+    type: object
+    required: ['file', 'run']
+    additionalProperties: false
+    properties:
+      # the program that `run` runs. List in `attachments` the other files it needs
+      file: {type: string, minLength: 1}
+      description: {type: string}
+      # the command, run in the folder of the harvest. It exits with the status 0 if
+      # the check passes
+      run: {type: string, minLength: 1}
+      # text that the output of the command then contains
+      expect: {type: string}
