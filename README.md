@@ -35,15 +35,18 @@ are installed. It needs a `node_modules` folder: npm always creates one; yarn ne
 A harvest is an FLM document. Its front matter has the standard fields of
 `src/db/schemas/harvest.yml`: `harvest_id` and `title`, which are required, `author`,
 `date`, `abstract`, `attachments`, and `flm`. It can have the optional standard fields
-of `src/db/schemas/fields.yml`, which state what the harvest is, how far it was
-checked, and what it relies on:
+of `src/db/schemas/fields.yml`, which state what the harvest is, what it offers to
+other work, how far it was checked, and what it relies on:
 
 ```yaml
 kind: theorem
 novelty: known
 revision: 2
+harvest_map:
+  - {ref: thm:corn-main, role: main_result, description: 'Every code with \(d\geq 3\) has \(n\geq 5\)'}
+  - {ref: lem:corn-weights, role: method, description: A count of the errors by weight}
 uses:
-  - {harvest: singleton-bound, statement: thm:singleton-bound-main, revision: 1}
+  - {harvest: singleton-bound, ref: thm:singleton-bound-main, revision: 1}
 reviews:
   - {by: Ada Lovelace, type: human, date: 2026-12-20, scope: Section 2, outcome: no error found}
 lean:
@@ -59,7 +62,8 @@ attachments:
 | `kind` | `theorem`, `conjecture`, `construction`, `observation`, `counterexample`, `definition`, or `report`. A report is an account of work that did not reach a result of another kind, such as an approach that failed: it states what was learned, and why the approach failed |
 | `novelty` | `known`, with the source cited in the document, or `new`, if the authors searched for an earlier source and found none |
 | `revision` | a number or a name, which changes each time the harvest does |
-| `uses` | the results of other harvests that this one relies on. `harvest` is the ID of the other harvest; optionally, `statement` is the label of the statement used, `revision` the revision of the other harvest that this one was written with, and `note` how the result is used |
+| `harvest_map` | the parts of the document that matter to who wants to use the harvest. `ref` is the label of the part, and `role` is `main_result`, `method` (a technique, or a statement that serves to prove others), `definition`, `example`, or `open_question`. `description` states the part in one line of FLM, for a reader who looks for it |
+| `uses` | the results of other harvests that this one relies on. `harvest` is the ID of the other harvest; optionally, `ref` is the label of the part used, among those of its `harvest_map` (default: its main results), `revision` the revision of the other harvest that this one was written with, and `note` how the result is used |
 | `reviews` | one entry for each review: `by`, a model or a person, `type`, which is `ai` or `human`, `date`, and `outcome`; optionally `scope`, what was reviewed, if not the whole harvest |
 | `lean` | the Lean files that formalize the result. `lean_type` tells what a file has of it: `statement`, without a proof, `proof`, of a statement in another file, or `both` |
 | `checks` | the programs that check the result, or the part of it that `description` states. `run` is the command, to run in the folder of the harvest: it exits with the status 0 if the check passes. Optionally, `expect` is text that its output then contains |
@@ -70,9 +74,16 @@ the harvest, under the same paths in `/h/ID/files/`; the others are not. If a ch
 other files, list them in `attachments`. Images in the document need not be listed.
 harvestdb does not run the checks.
 
+The map lists what a harvest offers to other work: the labels that other harvests name
+in `uses`, which are to keep their meaning from one revision to the next. The other labels
+of the document can change. A description is a help to find a part, not a statement to
+rely on: the part itself, in the document, is what holds. A label that the document does
+not define is an error. The page of the harvest shows the map, with a link to each part.
+
 `uses` is what the authors declare: an error reports a harvest or a label that does not
-exist, and a warning a `revision` that is not the current one of the other harvest, which
-has changed since. Nothing tells whether the list is complete.
+exist. A warning reports a label that is not in the map of the other harvest, and a
+`revision` that is not the current one of the other harvest, which has changed since.
+Nothing tells whether the list is complete.
 
 The repository declares any other field in `harvestdb.config.js`, with a JSON Schema; a
 field that is not declared is an error:
@@ -197,16 +208,20 @@ Filters of a harvest `h`, whose front matter fields are `h.date`, `h.author`, an
 - `h | harvest_fields`: the fields to display as plain values, `[{ name, label, filter,
   values }]`, where `filter` tells whether the search filters by the field. These are the
   date, `kind`, `novelty`, `revision`, and the fields of the repository;
-- `h | harvest_uses`: what it declares in `uses`, `[{ harvest, statement, revision,
-  note }]`, where `harvest` is the other harvest, and `h | harvest_used_by`: the harvests
-  that declare that they use it;
+- `h | harvest_map`: the entries of `harvest_map`, `[{ ref, role, description }]`, where
+  `description` is inline FLM content;
+- `h | harvest_uses`: what it declares in `uses`, `[{ harvest, ref, revision, note }]`,
+  where `harvest` is the other harvest, and `h | harvest_used_by`: the harvests that
+  declare that they use it;
 - `h | harvest_reviews`: the entries of `reviews`;
 - `h | harvest_file_links`: the PDF, the Lean files, the checks, and the attachments,
   `[{ type, address, label, ... }]`, where `type` is `pdf`, `lean`, `check`, or
   `attachment`, and `label` is the description of the file, or its path. A Lean file
   has `lean_type`, and a check has `run` and, if given, `expect`;
-- `h | harvest_content`: the document as HTML, `{ abstract, body, endnotes }`. A page
-  must show `endnotes`, the footnotes and the references, for their links to work.
+- `h | harvest_content`: the document as HTML, `{ abstract, body, endnotes, map }`. A page
+  must show `endnotes`, the footnotes and the references, for their links to work. `map`
+  has the entries of the map, each with `link`: the reference to the part as HTML, such as
+  “Theorem 1”, which leads to its place in the body.
 
 Other filters:
 

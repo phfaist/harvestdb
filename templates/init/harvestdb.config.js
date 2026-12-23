@@ -10,8 +10,9 @@ export default {
         // keywords: { type: 'array', items: { type: 'string' }, label: 'Keywords', filter: true },
         // tags: { type: 'array', items: { type: 'string' }, label: 'Tags' },
 
-        // An optional standard field (`kind`, `novelty`, `revision`, `uses`, `reviews`,
-        // `lean`, `checks`) can be removed, or replaced by a declaration of your own:
+        // An optional standard field (`kind`, `novelty`, `revision`, `harvest_map`, `uses`,
+        // `reviews`, `lean`, `checks`) can be removed, or replaced by a declaration of
+        // your own:
         // reviews: false,
         // kind: { enum: ['theorem', 'algorithm'], label: 'Kind' },
     },

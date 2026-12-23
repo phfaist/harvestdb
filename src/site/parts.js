@@ -9,6 +9,7 @@
 
 import { harvest_files } from '../db/attachments.js';
 import { is_standard_field } from '../db/fields.js';
+import { harvest_map as declared_map } from '../db/map.js';
 import { harvest_uses as declared_uses } from '../db/uses.js';
 import { pdf_file_name } from '../pdf.js';
 
@@ -19,7 +20,7 @@ const DATE_FIELD = {
 
 // The optional standard fields whose values are not plain: other functions than
 // `harvest_fields()` return them.
-const STRUCTURED_FIELDS = ['uses', 'reviews', 'lean', 'checks'];
+const STRUCTURED_FIELDS = ['harvest_map', 'uses', 'reviews', 'lean', 'checks'];
 
 /** What the `<head>` of every page needs: styles, and the scripts for math. */
 export function harvestdb_head({ zoodb })
@@ -104,8 +105,9 @@ export function harvest_address({ zoodb }, harvest)
  * is an array, also for a field with one value: see `harvest_value_html()`. `filter`
  * tells whether the search filters by this field.
  *
- * The title, the authors, the abstract, and the fields of `harvest_uses()`,
- * `harvest_reviews()`, and `harvest_file_links()` are not in this list.
+ * The title, the authors, the abstract, and the fields of `harvest_map()`,
+ * `harvest_uses()`, `harvest_reviews()`, and `harvest_file_links()` are not in this
+ * list.
  */
 export function harvest_fields({ config }, harvest)
 {
@@ -134,9 +136,20 @@ export function harvest_value_html({ zoodb }, value)
 }
 
 /**
+ * The map of the harvest, from the field `harvest_map`: its entries
+ * `{ ref, role, description }`, where `ref` is a label of the document, and
+ * `description` is inline FLM content. `harvest_content()` returns them with a link
+ * to each part.
+ */
+export function harvest_map({ zoodb }, harvest)
+{
+    return declared_map(harvest, zoodb);
+}
+
+/**
  * What the harvest declares that it uses, from the field `uses`: an array of
- * `{ harvest, statement, revision, note }`, where `harvest` is the other harvest, and
- * the other keys are those of the entry, if given.
+ * `{ harvest, ref, revision, note }`, where `harvest` is the other harvest, and the
+ * other keys are those of the entry, if given.
  */
 export function harvest_uses({ zoodb }, harvest)
 {
@@ -182,23 +195,37 @@ export function harvest_file_links(site, harvest)
 }
 
 /**
- * The FLM content of a harvest as HTML: `{ abstract, body, endnotes }`, where
- * `endnotes` are the footnotes and the references of both others. A part that the
- * harvest does not have is an empty string.
+ * The FLM content of a harvest as HTML: `{ abstract, body, endnotes, map }`, where
+ * `endnotes` are the footnotes and the references of the abstract and the body. A part
+ * that the harvest does not have is an empty string.
+ *
+ * `map` has the entries of `harvest_map()`, each with `link`: the reference to the
+ * part as HTML, such as “Theorem 1”, which leads to its place in the body.
  */
 export function harvest_content({ zoodb }, harvest)
 {
-    // One document, for the numbers of the footnotes and of the references. HTML
-    // cannot contain the separator.
+    const engine = zoodb.zoo_flm_engine;
+    const map = declared_map(harvest, zoodb);
+    // check_maps() has checked that the document defines the labels
+    const refs = map.map( ({ ref }) => engine.make_fragment(`\\ref{${ref}}`, {
+        origin: { label: `${harvest._zoodb.source_file_path}#harvest_map` },
+    }) );
+    // One document, for the numbers of the footnotes and of the references, and for
+    // the references of the map to resolve. HTML cannot contain the separator.
     const separator = '\0';
-    const [abstract, body, endnotes] = zoodb.zoo_flm_engine.render_document({
-        compose: ({ rdrblock, endnotes }) => [
-            harvest.abstract ? rdrblock(harvest.abstract) : '', rdrblock(harvest.body), endnotes(),
-        ].join(separator),
-        // a section is <h2>: the title of the page is <h1>
-        render_options: { html: { root_heading_level: 0 } },
-    }).html.split(separator);
-    return { abstract, body, endnotes };
+    try {
+        const [abstract, body, endnotes, ...links] = engine.render_document({
+            compose: ({ rdr, rdrblock, endnotes }) => [
+                harvest.abstract ? rdrblock(harvest.abstract) : '', rdrblock(harvest.body), endnotes(),
+                ...refs.map( (ref) => rdr(ref) ),
+            ].join(separator),
+            // a section is <h2>: the title of the page is <h1>
+            render_options: { html: { root_heading_level: 0 } },
+        }).html.split(separator);
+        return { abstract, body, endnotes, map: map.map( (item, i) => ({ ...item, link: links[i] }) ) };
+    } finally {
+        engine.release(refs);
+    }
 }
 
 // ----

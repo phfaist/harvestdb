@@ -33,6 +33,8 @@ export const CORN = `---
 harvest_id: corn
 title: 'Corn: $x^2$'
 origin: Iowa
+harvest_map:
+  - {ref: thm:corn-main, role: main_result, description: 'A theorem on $x$'}
 colors: [yellow, blue]
 flm: {use: [myextension]}
 ---
@@ -58,7 +60,7 @@ kind: theorem
 novelty: known
 revision: 2
 uses:
-  - {harvest: corn, statement: thm:corn-main, note: with n = 2}
+  - {harvest: corn, ref: thm:corn-main, note: with n = 2}
 reviews:
   - {by: Ada, type: human, date: 2026-12-20, scope: Section 1, outcome: no error found}
 lean:

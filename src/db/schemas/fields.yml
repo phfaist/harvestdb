@@ -25,6 +25,27 @@ revision:
   type: [string, number]
   label: Revision
 
+# The parts of the document that matter to who wants to use the harvest: its main
+# results, and what else other work can build on. These are the labels that other
+# harvests name in `uses`: they are to keep their meaning from one revision to the next.
+harvest_map:
+  type: array
+  label: Map
+  items:
+    type: object
+    required: ['ref', 'role', 'description']
+    additionalProperties: false
+    properties:
+      # a label that the document defines, such as `thm:corn-main`
+      ref: {type: string}
+      # what the part is in the harvest: a result that it establishes; a technique, or a
+      # statement that serves to prove others; a notion that it introduces; a case that
+      # illustrates it, or that shows a limit; a question that it leaves open
+      role: {enum: [main_result, method, definition, example, open_question]}
+      # what the part states, in one line, for a reader who looks for it: the part
+      # itself, in the document, is what holds
+      description: {type: string, _flm: standalone}
+
 # The results of other harvests that this one relies on. The authors declare them:
 # harvestdb checks that each one exists (`src/db/uses.js`), and nothing checks that the
 # list is complete.
@@ -38,8 +59,9 @@ uses:
     properties:
       # the `harvest_id` of the other harvest
       harvest: {type: string}
-      # the label of the statement used, such as `thm:corn-main`
-      statement: {type: string}
+      # the label of the part used, such as `thm:corn-main`, which the other harvest
+      # lists in its `harvest_map`. Default: its main results
+      ref: {type: string}
       # the revision of the other harvest that this one was written with
       revision: {type: [string, number]}
       # how the result is used

@@ -13,7 +13,8 @@ import { harvests_citation_source, custom_citation_sources } from './citations.j
 import { harvest_schema } from './fields.js';
 import { load_flm_settings } from './flmsettings.js';
 import { HarvestsLoader, harvest_files_config } from './loader.js';
-import { check_uses, stale_uses_warnings } from './uses.js';
+import { check_maps } from './map.js';
+import { check_uses, uses_warnings } from './uses.js';
 
 // Leaves it to the caller to print the error of a front matter that does not
 // match the schema: zoodb would print it too, with the whole document.
@@ -29,6 +30,7 @@ class HarvestsDb extends ZooDb
     {
         await super.validate();
         await check_files(this);
+        check_maps(this);
         check_uses(this);
     }
 }
@@ -45,8 +47,8 @@ const read_file = (name) => fs.readFileSync(path.join(import.meta.dirname, name)
  *
  * Throws an error if a front matter does not match the schema, if there is an
  * error in the FLM content, if a citation cannot be retrieved, if an attachment
- * does not exist, if `uses` names a harvest or a label that does not exist, or if a
- * file does not belong to any harvest. Prints the warnings, such as a reference to a
+ * does not exist, if `harvest_map` or `uses` names a harvest or a label that does not
+ * exist, or if a file does not belong to any harvest. Prints the warnings, such as a reference to a
  * label that does not exist.
  *
  * Labels are unique across the repository for now, such as
@@ -126,7 +128,7 @@ function print_warnings(zoodb)
         ...Object.values(zoodb.objects.harvest).flatMap( (h) => h._zoodb.flm_diagnostics ?? [] ),
         ...zoodb.zoo_flm_processor.diagnostics,
     ];
-    for (const warning of [...warnings.map(format_diagnostic), ...stale_uses_warnings(zoodb)]) {
+    for (const warning of [...warnings.map(format_diagnostic), ...uses_warnings(zoodb)]) {
         console.warn(warning);
     }
 }

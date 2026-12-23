@@ -42,7 +42,7 @@ layout: harvestdb/page.njk
 <dt>{{ harvestdb.config.fields.uses.label }}</dt>
 {% for use in uses %}
 <dd><a href="{{ use.harvest | harvest_address }}">{{ use.harvest.title | flm | safe }}</a>
-{%- if use.statement %}, <code>{{ use.statement }}</code>{% endif %}
+{%- if use.ref %}, <code>{{ use.ref }}</code>{% endif %}
 {%- if use.revision is defined %}, revision {{ use.revision }}{% endif %}
 {%- if use.note %}: {{ use.note }}{% endif %}</dd>
 {% endfor %}
@@ -76,6 +76,13 @@ layout: harvestdb/page.njk
 
 {% set document = harvest | harvest_content %}
 {% if document.abstract %}<section class="harvest-abstract">{{ document.abstract | safe }}</section>{% endif %}
+{% if document.map.length %}
+<ul class="harvest-map">
+{% for item in document.map %}
+<li><strong>{{ item.role | replace("_", " ") | capitalize }}</strong> ({{ item.link | safe }}): {{ item.description | flm | safe }}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {{ document.body | safe }}
 {{ document.endnotes | safe }}
 </article>

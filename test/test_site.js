@@ -253,6 +253,11 @@ test('the optional standard fields, on the pages of the harvests', async (t) => 
 
     const corn = await read('h/corn/index.html');
     assert.match(corn, /<dt>Used by<\/dt>\s*<dd><a href="\/sub\/h\/wheat\/">Wheat<\/a><\/dd>/);
+    assert.match(
+        corn,
+        /<ul class="harvest-map">\s*<li><strong>Main result<\/strong> \(<a [^>]*href="#theorem-1"[^>]*>Theorem&#xA0;1<\/a>\): A theorem on <span[^>]*>[^<]*x[^<]*<\/span><\/li>\s*<\/ul>/
+    );
+    assert.doesNotMatch(wheat, /harvest-map/);
     assert.doesNotMatch(corn, /<dt>(Uses|Reviews)</);
     assert.doesNotMatch(await read('h/rice/index.html'), /<dl|harvest-files/);
 });
