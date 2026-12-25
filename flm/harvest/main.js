@@ -8,7 +8,6 @@
 import { PROVIDERS_SLOT } from "flm:stdlib/features/citations";
 
 const technical_record = {
-  top_heading_level: 1,
   margin_numbers: true,
   record_id_field: "harvest_id",
   short_title: "",
