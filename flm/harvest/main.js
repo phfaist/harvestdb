@@ -84,7 +84,7 @@ function harvests_provider({ cite_prefix, cite_name, site_url }) {
 
 export default function (ext) {
   ext.package("_", {
-    uses: ["technical-record"],
+    uses: [],
     flm: { features: flm_features },
     features: {
       harvest: {
