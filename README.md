@@ -5,10 +5,18 @@ Builds a database and a website from a repository of *harvests*: documents in
 based on [zoodb](https://github.com/phfaist/zoodb).
 
 **Status: in development.** The website is built with [11ty](https://www.11ty.dev),
-through a plugin that is part of this package. The commands `harvestdb init` and
-`harvestdb check` do nothing yet.
+through a plugin that is part of this package. The command `harvestdb check` does nothing
+yet.
 
 ## A harvests repository
+
+To set up a repository named `NAME` in the current folder:
+
+```sh
+npx github:phfaist/harvestdb init NAME
+```
+
+It has these files:
 
 ```
 package.json            the version of harvestdb, and the commands
@@ -26,9 +34,8 @@ flmextensions/harvest   symbolic link to
                         ../node_modules/@phfaist/harvestdb/flm/harvest
 ```
 
-`harvestdb init NAME` will create these files. The link works once the packages
-are installed. It needs a `node_modules` folder: npm always creates one; yarn needs
-`nodeLinker: node-modules` in `.yarnrc.yml`.
+The link works once the packages are installed. It needs a `node_modules` folder: npm
+always creates one; yarn needs `nodeLinker: node-modules` in `.yarnrc.yml`.
 
 ## Harvests
 
@@ -109,7 +116,8 @@ A field that replaces a standard one is a field of the repository like any other
 
 The pages show the optional standard fields, then those of the repository, after the
 date. For the PDFs, list the fields to show in the setting `metadata_fields` of the
-template, in the repository's document style (`flmextensions/NAME/`).
+template, in the repository's document style (`flmextensions/NAME/`); FLM's guide
+describes [the template](https://docs.rs/flm-core/latest/flm_core/guide/command_line/index.html#the-technical-record-template).
 
 To tag the harvests with any strings, declare a field for the tags, under any name, and
 name it in the section `tagging`:
@@ -135,12 +143,50 @@ field.
   name, or a map with `name` and, optionally, `affiliation`, `email`, and `note`.
   `affiliation` and `note` are each one text or a list. In templates, it is always a
   list of maps, where `affiliation` and `note`, if given, are lists.
-- Labels are unique across the repository, such as `thm:harvest-corn-2026-main`.
+- Labels are unique across the repository, such as `thm:harvest-corn-2026-main`, and so
+  are the terms that `defterm` defines.
 - `\cite{PREFIX:ID}` cites another harvest; `flmsharedsettings.yaml` sets the prefix
   (`features.harvest.cite_prefix`), for both the PDFs and the website.
 - `\cite{arXiv:...}`, `\cite{doi:...}`, and `\cite{manual:{...}}` work as in `flm`. The
   configuration can add prefixes for the website (`citations`), and an extension
   for `flm`.
+
+## FLM in harvests
+
+FLM has the syntax of LaTeX, but only some of its commands. To write a harvest, read
+[Writing FLM documents](https://docs.rs/flm-core/latest/flm_core/guide/ai_guide/index.html#writing-flm-documents),
+in FLM's guide for AI agents. The full reference is
+[FLM language syntax](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html),
+and `flm info` describes the commands and settings of the installed version.
+
+FLM has features for [theorems and their proofs](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#theorems),
+[references](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#labels-and-references),
+[citations](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#citations)
+by arXiv ID or DOI,
+[figures](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#floats),
+[tables](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#tables-of-cells),
+[defined terms](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#defined-terms),
+and [macros](https://docs.rs/flm-core/latest/flm_core/guide/language_syntax/index.html#author-definitions)
+with optional arguments, conditions, and loops. Use them, and do not imitate them with
+plain text or HTML. If a harvest needs a feature that does not exist, report it instead
+of working around it.
+
+`flm` builds the PDFs, and zoodb the website, with its own copy of FLM. For a harvest to
+work with both:
+
+- Put the settings that the text needs, such as macros, in `flmsharedsettings.yaml`. The
+  website ignores the key `flm` of the front matter, where a harvest has only
+  `use: [NAME]`, and the extensions in `flmextensions/`. The shared settings can use the
+  FLM extensions that zoodb includes: `phfpack` (notation of quantum information),
+  `syntax-highlight`, and `jsuserdefs`.
+- `\ref` works within a harvest only. To refer to another one, use `\cite`, and `uses`.
+- In the abstract, write no footnote, and cite only works that the document cites too.
+- Do not use `\metadata`, `input_as` in a file included with `\input`, or PDF images: the
+  website does not support them.
+
+To find the errors, run `flm check -p html --extensions-dir flmextensions FILE` and build
+the website: each reports errors that the other does not. This needs `flm`, at least
+version 0.9.0.
 
 ## The website
 

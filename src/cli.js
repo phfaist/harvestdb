@@ -14,18 +14,24 @@ To build the website, run 11ty:
   npx eleventy --serve   Serve the site, and update it when a file changes
 `;
 
+const NEXT_STEPS = `Created a harvests repository in the current folder. Next:
+  npm install      Install the packages
+  npm run serve    Serve the site, and update it when a file changes
+`;
+
 // Each command returns the exit code. A command that is only a stub returns 1,
 // so that a CI workflow does not take it for a success.
 const COMMANDS = {
 
-    async init([name])
+    async init([name, ...others])
     {
-        if (name == null) {
+        if (name == null || others.length > 0) {
             console.error(USAGE);
             return 2;
         }
         await init_repo(name, { dir: process.cwd() });
-        return 1;
+        console.log(NEXT_STEPS);
+        return 0;
     },
 
     async check()
