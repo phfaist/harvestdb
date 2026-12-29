@@ -18,6 +18,6 @@ export default {
     },
 
     // Tags, held by a field declared above: the search filters by tag, and the page
-    // `/tags/` lists the harvests by tag. `search: false` and `page: false` turn these off.
+    // `/tags` lists the harvests by tag. `search: false` and `page: false` turn these off.
     // tagging: { field: 'tags' },
 };

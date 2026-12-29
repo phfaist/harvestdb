@@ -4,7 +4,7 @@ pagination:
   data: harvestdb.harvests
   size: 1
   alias: harvest
-permalink: "h/{{ harvest.harvest_id }}/index.html"
+permalink: "h/{{ harvest.harvest_id }}.html"
 eleventyComputed:
   title: "{{ harvest.title | flm('text') | safe }}"
 ---

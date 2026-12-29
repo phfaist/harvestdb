@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 import { CORN, RICE, WHEAT, make_repo, wheat_files } from './make_repo.js';
 
@@ -15,7 +16,8 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
 const harvest_list = (harvests) => `{% for h in ${harvests} %}<a href="{{ h | harvest_address }}">{{ h.title | flm | safe }}</a> {% endfor %}`;
 
 // Builds the site in a process of its own, as 11ty uses the current folder.
-// Returns the exit code, the messages, and a function that reads a file of the site.
+// Returns the exit code, the messages, a function that reads a file of the site, and the
+// folder of the site.
 async function build(t, harvests, { files, site = 'site: {}', options = '{}', env = {}, ...repo } = {})
 {
     const { root_dir } = await make_repo(t, harvests, { ...repo, files: {
@@ -24,7 +26,7 @@ async function build(t, harvests, { files, site = 'site: {}', options = '{}', en
             export { config };
             export default async (c) => { await c.addPlugin(harvestdb, ${options}); };`,
         'site/index.md': `---\nlayout: harvestdb/page.njk\n---\n${harvest_list('harvestdb.harvests')}`,
-        'site/about.md': '---\nlayout: harvestdb/page.njk\ntitle: A & B\nnav: About\n---\n[corn](/h/corn/)',
+        'site/about.md': '---\nlayout: harvestdb/page.njk\ntitle: A & B\nnav: About\n---\n[corn](/h/corn)',
         ...files,
     } });
     const config_file = path.join(root_dir, 'harvestdb.config.js');
@@ -39,7 +41,8 @@ async function build(t, harvests, { files, site = 'site: {}', options = '{}', en
             (err, stdout, stderr) => resolve({ code: err?.code ?? 0, output: stdout + stderr })
         );
     } );
-    return { code, output, read: (name) => fs.readFile(path.join(root_dir, '_site', name), 'utf-8') };
+    const site_dir = path.join(root_dir, '_site');
+    return { code, output, site_dir, read: (name) => fs.readFile(path.join(site_dir, name), 'utf-8') };
 }
 
 test('the default pages, and a page of the repository', async (t) => {
@@ -49,26 +52,47 @@ test('the default pages, and a page of the repository', async (t) => {
     // the site is at https://example.org/sub
     const home = await read('index.html');
     assert.match(home, /<title>A &lt;test&gt;<\/title>/);
-    assert.match(home, /<a href="\/sub\/h\/rice\/">Rice</);
+    assert.match(home, /<a href="\/sub\/h\/rice">Rice</);
     assert.match(home, /<link rel="stylesheet" href="\/sub\/assets\/flm\.css">/);
-    assert.match(home, /<a href="\/sub\/about\/">About</);
+    assert.match(home, /<a href="\/sub\/about">About</);
 
-    const about = await read('about/index.html');
+    const about = await read('about.html');
     assert.match(about, /<title>A &amp; B \| A &lt;test&gt;<\/title>/);
-    assert.match(about, /<a href="\/sub\/h\/corn\/">corn</);
+    assert.match(about, /<a href="\/sub\/h\/corn">corn</);
 
-    const corn = await read('h/corn/index.html');
+    const corn = await read('h/corn.html');
     assert.match(corn, /<dt>origin<\/dt>\s*<dd>Iowa<\/dd>/);
     assert.match(corn, /<dt>Colors<\/dt>(\s*<dd data-pagefind-filter="Colors">(yellow|blue)<\/dd>){2}/);
     assert.match(corn, /href="#thm-corn-main"/);
     assert.match(corn, /surface code\./); // in the references
-    const rice = await read('h/rice/index.html');
-    assert.match(rice, /href="\/sub\/h\/corn\/"/);
+    const rice = await read('h/rice.html');
+    assert.match(rice, /href="\/sub\/h\/corn"/);
     assert.doesNotMatch(rice, /<dl|harvest-files/); // no empty lists
 
-    assert.match(await read('search/index.html'), /src="\/sub\/assets\/search\.js"/);
+    assert.match(await read('search.html'), /src="\/sub\/assets\/search\.js"/);
     await read('pagefind/pagefind.js');
     await read('assets/search.js');
+});
+
+test('the addresses of the pages do not end in a slash', async (t) => {
+    const { code, output, read, site_dir } = await build(t, [CORN, RICE], { files: {
+        'site/notes/first.md': '{{ page.url }}',
+        'site/notes/index.md': '---\nlayout: harvestdb/page.njk\n---\n<div data-pagefind-body>{{ page.url }}</div>',
+        'site/list.njk': '---\npagination: { data: harvestdb.harvests, size: 1 }\n---\n{{ page.url }}',
+        'site/own.md': '---\npermalink: /mine/\n---\n{{ page.url }}',
+    } });
+    assert.equal(code, 0, output);
+    assert.match(await read('notes/first.html'), /<p>\/notes\/first<\/p>/);
+    assert.match(await read('notes/index.html'), />\/notes\/</); // except the index of a folder
+    assert.equal(await read('list.html'), '/list');
+    assert.equal(await read('list/1.html'), '/list/1');
+    assert.match(await read('mine/index.html'), /<p>\/mine\/<\/p>/);
+
+    const fragments = path.join(site_dir, 'pagefind/fragment');
+    const addresses = await Promise.all((await fs.readdir(fragments)).map( async (name) =>
+        gunzipSync(await fs.readFile(path.join(fragments, name))).toString().match(/"url":"([^"]*)"/)[1]
+    ));
+    assert.deepEqual(addresses.sort(), ['/h/corn', '/h/rice', '/notes/']);
 });
 
 test('the repository can replace pages and layouts', async (t) => {
@@ -80,20 +104,20 @@ test('the repository can replace pages and layouts', async (t) => {
     assert.equal(code, 0, output);
     const home = await read('index.html');
     assert.match(home, /<h1>Mine<\/h1>/);
-    assert.match(home, /h\/corn\//);
-    assert.doesNotMatch(home, /h\/rice\//);
-    assert.equal(await read('h/rice/index.html'), 'My page: Rice');
+    assert.match(home, /h\/corn"/);
+    assert.doesNotMatch(home, /h\/rice"/);
+    assert.equal(await read('h/rice.html'), 'My page: Rice');
 });
 
 test('the repository can leave out default pages', async (t) => {
     const { code, output, read } = await build(t, [CORN, RICE], {
         options: '{ default_pages: { search: false } }',
-        files: { 'site/pages/find.md': '---\npermalink: /search/\n---\nMine' },
+        files: { 'site/pages/find.md': '---\npermalink: /search.html\n---\nMine' },
     });
     assert.equal(code, 0, output);
-    assert.match(await read('search/index.html'), /<p>Mine<\/p>/);
+    assert.match(await read('search.html'), /<p>Mine<\/p>/);
     assert.doesNotMatch(await read('index.html'), />Search</);
-    await read('h/corn/index.html');
+    await read('h/corn.html');
 
     const misspelled = await build(t, [CORN], { options: '{ default_pages: { serach: false } }' });
     assert.notEqual(misspelled.code, 0);
@@ -104,12 +128,12 @@ test('the authors', async (t) => {
     const author = "[{name: '\\emph{Ada}', affiliation: [X & Y, Z], email: a@b.c, note: N}, Bo]";
     const { code, output, read } = await build(t, [CORN.replace('origin:', `author: ${author}\norigin:`), RICE]);
     assert.equal(code, 0, output);
-    const corn = await read('h/corn/index.html');
+    const corn = await read('h/corn.html');
     assert.match(corn, /<div class="harvest-author-name"><em[^>]*>Ada<\/em><\/div>/);
     assert.match(corn, /-affiliation">X &amp; Y<\/div>\s*<div class="harvest-author-affiliation">Z</);
     assert.match(corn, /<a href="mailto:a@b\.c">a@b\.c<\/a><\/div>\s*<div class="harvest-author-note">N</);
     assert.match(corn, /<li>\s*<div class="harvest-author-name">Bo<\/div>\s*<\/li>/);
-    assert.doesNotMatch(await read('h/rice/index.html'), /harvest-author/);
+    assert.doesNotMatch(await read('h/rice.html'), /harvest-author/);
 });
 
 const TAGGED = [
@@ -121,13 +145,13 @@ test('tagging', async (t) => {
     const { code, output, read } = await build(t, TAGGED, { fields: TOPICS, tagging: "{ field: 'topics' }" });
     assert.equal(code, 0, output);
     assert.match(
-        await read('h/corn/index.html'),
-        /<dt>Topics<\/dt>\s*<dd data-pagefind-filter="Topics"><a href="\/sub\/tags\/#tag-a_\.26\._b">a &amp; b<\/a><\/dd>/
+        await read('h/corn.html'),
+        /<dt>Topics<\/dt>\s*<dd data-pagefind-filter="Topics"><a href="\/sub\/tags#tag-a_\.26\._b">a &amp; b<\/a><\/dd>/
     );
-    const page = await read('tags/index.html');
+    const page = await read('tags.html');
     assert.match(page, /<h1>Topics<\/h1>/);
     assert.match(page, /id="tag-a_\.26\._b">\s*<h2>a &amp; b<\/h2>/);
-    assert.match(page, /id="tag-C\.2b\.\.2b\.">\s*<h2>C\+\+<\/h2>[^]*\/sub\/h\/corn\/[^]*\/sub\/h\/rice\//);
+    assert.match(page, /id="tag-C\.2b\.\.2b\.">\s*<h2>C\+\+<\/h2>[^]*\/sub\/h\/corn"[^]*\/sub\/h\/rice"/);
 });
 
 test('tagging without the search or the page', async (t) => {
@@ -135,12 +159,12 @@ test('tagging without the search or the page', async (t) => {
     const [search, page] = await Promise.all([without('search'), without('page')]);
 
     assert.equal(search.code, 0, search.output);
-    assert.match(await search.read('h/rice/index.html'), /<dd><a href="[^"]*">C\+\+<\/a><\/dd>/);
-    await search.read('tags/index.html');
+    assert.match(await search.read('h/rice.html'), /<dd><a href="[^"]*">C\+\+<\/a><\/dd>/);
+    await search.read('tags.html');
 
     assert.equal(page.code, 0, page.output);
-    assert.match(await page.read('h/rice/index.html'), /<dd data-pagefind-filter="Topics">C\+\+<\/dd>/);
-    await assert.rejects(page.read('tags/index.html'));
+    assert.match(await page.read('h/rice.html'), /<dd data-pagefind-filter="Topics">C\+\+<\/dd>/);
+    await assert.rejects(page.read('tags.html'));
 });
 
 test('no page of tags without tagging, or without tags', async (t) => {
@@ -149,11 +173,11 @@ test('no page of tags without tagging, or without tags', async (t) => {
         build(t, [CORN, RICE], { fields: TOPICS, tagging: "{ field: 'topics' }" }),
     ]);
     assert.equal(plain.code, 0, plain.output);
-    assert.match(await plain.read('h/rice/index.html'), /<dt>Topics<\/dt>\s*<dd>C\+\+<\/dd>/);
-    await assert.rejects(plain.read('tags/index.html'));
+    assert.match(await plain.read('h/rice.html'), /<dt>Topics<\/dt>\s*<dd>C\+\+<\/dd>/);
+    await assert.rejects(plain.read('tags.html'));
 
     assert.equal(no_tags.code, 0, no_tags.output);
-    await assert.rejects(no_tags.read('tags/index.html'));
+    await assert.rejects(no_tags.read('tags.html'));
 });
 
 test('images, and the listed attachments only', async (t) => {
@@ -165,7 +189,7 @@ test('images, and the listed attachments only', async (t) => {
         'data/0/pic.svg': SVG,
     } });
     assert.equal(code, 0, output);
-    const page = await read('h/corn/index.html');
+    const page = await read('h/corn.html');
     assert.match(page, /href="\/sub\/h\/corn\/files\/lean\/A%20%231\.lean">Lean &lt;proof&gt;</);
     assert.equal(await read('h/corn/files/lean/A #1.lean'), 'proof');
     await read('h/corn/files/notes.md');
@@ -188,8 +212,8 @@ test('the filters of a harvest', async (t) => {
     });
     assert.equal(code, 0, output);
     assert.equal(
-        await read('h/corn/index.html'),
-        '/h/corn/\norigin: Iowa, false\n'
+        await read('h/corn.html'),
+        '/h/corn\norigin: Iowa, false\n'
         + 'pdf /h/corn/corn.pdf PDF\nattachment /h/corn/files/a%20%231.md A &lt;b&gt;\n'
     );
 });
@@ -208,7 +232,7 @@ test('the PDFs, if enabled', async (t) => {
     assert.equal(code, 0, output);
     assert.match(output, /^\[harvestdb\] PDF 1\/1: 0\/harvest\.flm: compiling$/m);
     assert.match(output, /^\[harvestdb\] PDF 1\/1: 0\/harvest\.flm: done in \d+\.\d s$/m);
-    assert.match(await read('h/corn/index.html'), /href="\/sub\/h\/corn\/corn\.pdf">PDF</);
+    assert.match(await read('h/corn.html'), /href="\/sub\/h\/corn\/corn\.pdf">PDF</);
     assert.match(
         await read('h/corn/corn.pdf'),
         /^render .*\/data\/0\/harvest\.flm -p pdf-latex --extensions-dir flmextensions -o -\n$/
@@ -240,12 +264,12 @@ test('the optional standard fields, on the pages of the harvests', async (t) => 
     const { code, output, read } = await build(t, [CORN, WHEAT, RICE], { files: wheat_files(1) });
     assert.equal(code, 0, output);
 
-    const wheat = await read('h/wheat/index.html');
+    const wheat = await read('h/wheat.html');
     assert.match(wheat, /<dt>Kind<\/dt>\s*<dd data-pagefind-filter="Kind">theorem<\/dd>/);
     assert.match(wheat, /<dt>Revision<\/dt>\s*<dd>2<\/dd>/);
     assert.match(
         wheat,
-        /<dt>Uses<\/dt>\s*<dd><a href="\/sub\/h\/corn\/">Corn: [^]*?<\/a>, <code>thm:corn-main<\/code>: with n = 2<\/dd>/
+        /<dt>Uses<\/dt>\s*<dd><a href="\/sub\/h\/corn">Corn: [^]*?<\/a>, <code>thm:corn-main<\/code>: with n = 2<\/dd>/
     );
     assert.match(wheat, /<dt>Reviews<\/dt>\s*<dd>Ada \(human\), 2026-12-20, Section 1: no error found<\/dd>/);
     assert.match(wheat, /files\/lean\/Wheat\.lean">Lean proof<\/a> \(Lean: statement and proof\)<\/li>/);
@@ -259,13 +283,13 @@ test('the optional standard fields, on the pages of the harvests', async (t) => 
     await read('h/wheat/files/check.py');
     await read('h/wheat/files/cases.txt');
 
-    const corn = await read('h/corn/index.html');
-    assert.match(corn, /<dt>Used by<\/dt>\s*<dd><a href="\/sub\/h\/wheat\/">Wheat<\/a><\/dd>/);
+    const corn = await read('h/corn.html');
+    assert.match(corn, /<dt>Used by<\/dt>\s*<dd><a href="\/sub\/h\/wheat">Wheat<\/a><\/dd>/);
     assert.match(
         corn,
         /<ul class="harvest-map">\s*<li><strong>Main result<\/strong> \(<a [^>]*href="#thm-corn-main"[^>]*>Theorem&#xA0;1<\/a>\): A theorem on <span[^>]*>[^<]*x[^<]*<\/span><\/li>\s*<\/ul>/
     );
     assert.doesNotMatch(wheat, /harvest-map/);
     assert.doesNotMatch(corn, /<dt>(Uses|Reviews)</);
-    assert.doesNotMatch(await read('h/rice/index.html'), /<dl|harvest-files/);
+    assert.doesNotMatch(await read('h/rice.html'), /<dl|harvest-files/);
 });

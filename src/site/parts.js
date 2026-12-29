@@ -2,7 +2,7 @@
 // of FLM content: the templates write all other HTML, so that a site can organize it
 // as it likes. The functions do not depend on the program that builds the site. The
 // first argument is `{ zoodb, config }`. Addresses start at the root of the site, such
-// as `/h/ID/`.
+// as `/h/ID`.
 //
 // The 11ty plugin makes each function a filter of the same name, except
 // `harvestdb_head` and `harvest_search`, which it makes shortcodes.
@@ -87,7 +87,7 @@ export function harvest_tag_anchor(_site, tag)
 /** The address of a tag: its place on the page of the tags. */
 export function harvest_tag_address(site, tag)
 {
-    return `/tags/#${harvest_tag_anchor(site, tag)}`;
+    return `/tags#${harvest_tag_anchor(site, tag)}`;
 }
 
 // ---- a harvest
@@ -190,7 +190,7 @@ export function harvest_file_links(site, harvest)
     const page = harvest_address(site, harvest);
     return files.map( ({ path, ...file }) => ({
         ...file,
-        address: page + path.split('/').map(encodeURIComponent).join('/'),
+        address: `${page}/` + path.split('/').map(encodeURIComponent).join('/'),
     }) );
 }
 

@@ -63,6 +63,11 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
         'flm', (fragment, output = 'html') => site.zoodb.zoo_flm_engine.snippet(fragment, output)
     );
 
+    // The address of a page does not end in `/`: `about.md` makes `about.html`, at
+    // `/about`. A page can set another `permalink`.
+    eleventyConfig.addGlobalData('permalink', () => default_permalink);
+    eleventyConfig.addUrlTransform( ({ url }) => url.replace(/\.html$/, '') );
+
     add_defaults(eleventyConfig, default_pages, harvestdb_config);
 
     // Addresses start at the root of the site: add its subfolder, if any. The
@@ -89,6 +94,16 @@ export default async function harvestdb_plugin(eleventyConfig, { default_pages =
     for (const file of [CONFIG_FILE_NAME, SETTINGS_PATH]) {
         eleventyConfig.addWatchTarget(`./${file}`, { resetConfig: true });
     }
+}
+
+// The output file of a page that does not set its `permalink`. If the page has
+// `pagination`, `list.html` is followed by `list/1.html`, and so on.
+function default_permalink({ page, pagination })
+{
+    const { filePathStem, outputFileExtension } = page;
+    const n = pagination?.pageNumber ?? 0;
+    const stem = n === 0 ? filePathStem : `${filePathStem.replace(/\/index$/, '')}/${n}`;
+    return `${stem}.${outputFileExtension}`;
 }
 
 // Adds the pages and layouts of `defaults/`, except those that the repository

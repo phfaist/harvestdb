@@ -6,7 +6,7 @@ import path from 'node:path';
 // Each `flm` process runs LaTeX.
 const MAX_PROCESSES = Math.min(4, os.availableParallelism());
 
-/** The file name of the PDF of a harvest, in the folder of its page. */
+/** The file name of the PDF of a harvest, in the folder of its files, `h/ID/`. */
 export function pdf_file_name(harvest)
 {
     return `${harvest.harvest_id}.pdf`;

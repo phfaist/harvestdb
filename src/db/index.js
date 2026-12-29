@@ -62,7 +62,7 @@ export async function load_harvests(config)
 
     // From the root of the site: see get_site_base().
     const permalinks = {
-        object: (_object_type, id) => `/h/${id}/`,
+        object: (_object_type, id) => `/h/${id}`,
         graphics_resource: ({ src_url }) => `/fig/${src_url}`,
     };
 

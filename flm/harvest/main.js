@@ -68,7 +68,7 @@ function harvests_provider({ cite_prefix, cite_name, site_url }) {
       }
       const shown = { text: id };
       // the address of a harvest's page on the website that harvestdb builds
-      const address = site_url && `${site_url.replace(/\/+$/, "")}/h/${id}/`;
+      const address = site_url && `${site_url.replace(/\/+$/, "")}/h/${id}`;
       return {
         entry: cx.build_entry([
           { emphasized: [{ text: cite_name ?? cite_prefix }] },

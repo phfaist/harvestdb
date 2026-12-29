@@ -3,7 +3,7 @@
   layout: "harvestdb/page.njk",
   // no page as long as no harvest has a tag
   permalink: ({ harvestdb: { harvests, config } }) =>
-    harvests.some( (h) => h[config.tagging.field]?.length > 0 ) ? "tags/index.html" : false,
+    harvests.some( (h) => h[config.tagging.field]?.length > 0 ) ? "tags.html" : false,
   eleventyComputed: { title: "{{ harvestdb.config.tagging.label | safe }}" },
 }
 ---

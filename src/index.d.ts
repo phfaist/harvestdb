@@ -70,7 +70,7 @@ export interface Config {
         field: string;
         /** Whether the search filters by tag. Default: `true` */
         search?: boolean;
-        /** Whether the site has the page `/tags/`, the harvests by tag. Default: `true` */
+        /** Whether the site has the page `/tags`, the harvests by tag. Default: `true` */
         page?: boolean;
     };
 

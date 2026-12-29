@@ -129,7 +129,7 @@ fields: {
 tagging: {
     field: 'tags',
     search: true, // the search filters by tag (default)
-    page: true, // the page `/tags/` lists the harvests by tag (default)
+    page: true, // the page `/tags` lists the harvests by tag (default)
 },
 ```
 
@@ -206,9 +206,9 @@ files below, in `src/site/defaults/`, which is arranged like `site/`:
 
 | File | Purpose |
 |---|---|
-| `search.njk` | the search page, `/search/` |
-| `harvest.njk` | makes a page for each harvest, `/h/ID/` |
-| `tags.njk` | the page of the tags, `/tags/`, if `tagging` enables it and a harvest has a tag |
+| `search.njk` | the search page, `/search` |
+| `harvest.njk` | makes a page for each harvest, `/h/ID` |
+| `tags.njk` | the page of the tags, `/tags`, if `tagging` enables it and a harvest has a tag |
 | `_includes/harvestdb/page.njk` | the layout of all pages |
 | `_includes/harvestdb/harvest.njk` | the layout of the pages of the harvests: what they show |
 
@@ -283,8 +283,18 @@ box. The default layout of a harvest, `_includes/harvestdb/harvest.njk`, uses mo
 the filters. In a page or a layout of your own, put the attribute
 `data-pagefind-filter="LABEL"` on the values of the fields that have `filter`.
 
-Write addresses from the root of the site, such as `/h/ID/`. If `site_url` has a
+Write addresses from the root of the site, such as `/h/ID`. If `site_url` has a
 subfolder, the build adds it.
+
+The addresses of pages do not end in `/`: `site/about.md` makes the file `about.html`, at
+`/about`, and a harvest makes `h/ID.html`, at `/h/ID`. Only the index of a folder has the
+address of the folder, such as `/notes/` for `site/notes/index.md`. A page can set another
+file as its `permalink`, such as `permalink: tag/corn.html` for `/tag/corn`.
+
+The server must thus serve the file `about.html` for `/about`, also if there is a folder
+`about/`. GitHub Pages and the local server of 11ty do so without any configuration. For
+nginx, set `try_files $uri $uri.html $uri/ =404;`. The address `/about/` does not exist on
+GitHub Pages: do not link to it.
 
 The search uses [Pagefind](https://pagefind.app). It covers the harvests, and any
 element with the attribute `data-pagefind-body`. The fields declared with

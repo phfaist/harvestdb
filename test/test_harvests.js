@@ -68,7 +68,7 @@ test('citations of other harvests, and those of the configuration', async (t) =>
     assert.match(render(zoodb, corn.body), /<em[^>]*>Zoo<\/em>, surface code\./);
     assert.match(
         render(zoodb, rice.body),
-        /<em[^>]*>My Harvest<\/em>, <a [^>]*href="\/h\/corn\/"[^>]*>“Corn: .*x\^2/
+        /<em[^>]*>My Harvest<\/em>, <a [^>]*href="\/h\/corn"[^>]*>“Corn: .*x\^2/
     );
 });
 
