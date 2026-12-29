@@ -16,7 +16,7 @@ const harvest_list = (harvests) => `{% for h in ${harvests} %}<a href="{{ h | ha
 
 // Builds the site in a process of its own, as 11ty uses the current folder.
 // Returns the exit code, the messages, and a function that reads a file of the site.
-async function build(t, harvests, { files, site = 'site: {}', options = '{}', ...repo } = {})
+async function build(t, harvests, { files, site = 'site: {}', options = '{}', env = {}, ...repo } = {})
 {
     const { root_dir } = await make_repo(t, harvests, { ...repo, files: {
         'eleventy.config.js': `
@@ -35,7 +35,7 @@ async function build(t, harvests, { files, site = 'site: {}', options = '{}', ..
     const PATH = `${path.join(root_dir, 'bin')}:/usr/bin:/bin`;
     const { code, output } = await new Promise( (resolve) => {
         execFile(
-            process.execPath, [ELEVENTY], { cwd: root_dir, env: { ...process.env, PATH } },
+            process.execPath, [ELEVENTY], { cwd: root_dir, env: { ...process.env, ...env, PATH } },
             (err, stdout, stderr) => resolve({ code: err?.code ?? 0, output: stdout + stderr })
         );
     } );
@@ -201,8 +201,13 @@ echo "$@"
 `;
 
 test('the PDFs, if enabled', async (t) => {
-    const { code, output, read } = await build(t, [CORN], { files: { 'bin/flm': FLM }, site: 'site: { pdf: true }' });
+    const { code, output, read } = await build(t, [CORN], {
+        files: { 'bin/flm': FLM }, site: 'site: { pdf: true }',
+        env: { DEBUG: 'none' }, // the progress messages must not depend on it
+    });
     assert.equal(code, 0, output);
+    assert.match(output, /^\[harvestdb\] PDF 1\/1: 0\/harvest\.flm: compiling$/m);
+    assert.match(output, /^\[harvestdb\] PDF 1\/1: 0\/harvest\.flm: done in \d+\.\d s$/m);
     assert.match(await read('h/corn/index.html'), /href="\/sub\/h\/corn\/corn\.pdf">PDF</);
     assert.match(
         await read('h/corn/corn.pdf'),
@@ -215,6 +220,9 @@ test('a PDF that fails is an error of the build', async (t) => {
     const failed = await build(t, [CORN, RICE], { files: { 'bin/flm': FLM }, site });
     assert.notEqual(failed.code, 0);
     assert.match(failed.output, /cannot build 1 PDF.*1\/harvest\.flm’: a mistake/s);
+    assert.match(failed.output, /^\[harvestdb\] PDF 1\/2: 0\/harvest\.flm: done in \d+\.\d s$/m);
+    assert.match(failed.output, /^\[harvestdb\] PDF 2\/2: 1\/harvest\.flm: compiling$/m);
+    assert.match(failed.output, /^\[harvestdb\] PDF 2\/2: 1\/harvest\.flm: failed after \d+\.\d s$/m);
     await failed.read('h/corn/corn.pdf');
 
     const missing = await build(t, [CORN], { site });

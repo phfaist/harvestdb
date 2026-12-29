@@ -245,7 +245,8 @@ element with the attribute `data-pagefind-body`. The fields declared with
 `filter: true` are filters, and so are the tags, unless `tagging.search` is `false`.
 
 With `site: { pdf: true }` in `harvestdb.config.js`, the build runs `flm` for each
-harvest, and links its page to the PDF. A PDF that fails is an error of the build.
+harvest, and links its page to the PDF. It prints a line when each PDF starts, and
+when it is done or has failed. A PDF that fails is an error of the build.
 `--serve` does not build the PDFs: those of the last build remain, if any.
 
 Another site builder can use `load_harvests()` and the functions of

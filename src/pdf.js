@@ -16,23 +16,36 @@ export function pdf_file_name(harvest)
  * Builds the PDF of each harvest with the `flm` program, as `ID/ID.pdf` in
  * `output_dir`. Every PDF is requested each time: `flm` has its own cache.
  *
- * Throws one error for all the PDFs that failed, once the others are written.
+ * Prints a line when each PDF starts, and when it is done or has failed. Throws one
+ * error for all the PDFs that failed, once the others are written.
  */
 export async function build_pdfs(zoodb, config, output_dir)
 {
-    const queue = Object.values(zoodb.objects.harvest);
+    const harvests = Object.values(zoodb.objects.harvest);
+    const queue = harvests.entries(); // shared by the workers: each harvest is taken once
     const failures = [];
 
     async function work()
     {
-        for (let harvest = queue.shift(); harvest != null; harvest = queue.shift()) {
+        for (const [i, harvest] of queue) {
+            const { source_file_path } = harvest._zoodb;
+            // Not with 11ty's logger, which hides its messages if DEBUG is set. On the
+            // standard error, as 11ty can write its results to the standard output.
+            const report = (status) => console.error(
+                `[harvestdb] PDF ${i + 1}/${harvests.length}: ${source_file_path}: ${status}`
+            );
+            const start = performance.now();
+            const time = () => `${((performance.now() - start) / 1000).toFixed(1)} s`;
+            report('compiling');
             try {
                 const pdf = await run_flm(harvest, zoodb, config);
                 const target = path.join(output_dir, harvest.harvest_id, pdf_file_name(harvest));
                 await fs.mkdir(path.dirname(target), { recursive: true });
                 await fs.writeFile(target, pdf);
+                report(`done in ${time()}`);
             } catch (err) {
-                failures.push(`‘${harvest._zoodb.source_file_path}’: ${err.message}`);
+                report(`failed after ${time()}`);
+                failures.push(`‘${source_file_path}’: ${err.message}`);
             }
         }
     }
