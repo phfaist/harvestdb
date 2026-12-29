@@ -362,8 +362,8 @@ test('the map of a harvest, with a link to each part', async (t) => {
     const content = parts.harvest_content(site, harvest.corn);
     assert.deepEqual(content.map.map( ({ link, ...item }) => item ), map.map( (item) => ({ ...item }) ));
     assert.match(content.map[0].link, /^<a [^>]*href="#eq-corn-x"[^>]*>Eq\.&#xA0;\(1\)<\/a>$/);
-    assert.match(content.map[1].link, /^<a [^>]*href="#theorem-1"[^>]*>Theorem&#xA0;1<\/a>$/);
-    assert.match(content.body, /id="theorem-1"/);
+    assert.match(content.map[1].link, /^<a [^>]*href="#thm-corn-main"[^>]*>Theorem&#xA0;1<\/a>$/);
+    assert.match(content.body, /id="thm-corn-main"/);
 
     assert.deepEqual(parts.harvest_map(site, harvest.rice), []);
     assert.deepEqual(parts.harvest_content(site, harvest.rice).map, []);

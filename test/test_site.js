@@ -60,7 +60,7 @@ test('the default pages, and a page of the repository', async (t) => {
     const corn = await read('h/corn/index.html');
     assert.match(corn, /<dt>origin<\/dt>\s*<dd>Iowa<\/dd>/);
     assert.match(corn, /<dt>Colors<\/dt>(\s*<dd data-pagefind-filter="Colors">(yellow|blue)<\/dd>){2}/);
-    assert.match(corn, /href="#theorem-1"/);
+    assert.match(corn, /href="#thm-corn-main"/);
     assert.match(corn, /surface code\./); // in the references
     const rice = await read('h/rice/index.html');
     assert.match(rice, /href="\/sub\/h\/corn\/"/);
@@ -263,7 +263,7 @@ test('the optional standard fields, on the pages of the harvests', async (t) => 
     assert.match(corn, /<dt>Used by<\/dt>\s*<dd><a href="\/sub\/h\/wheat\/">Wheat<\/a><\/dd>/);
     assert.match(
         corn,
-        /<ul class="harvest-map">\s*<li><strong>Main result<\/strong> \(<a [^>]*href="#theorem-1"[^>]*>Theorem&#xA0;1<\/a>\): A theorem on <span[^>]*>[^<]*x[^<]*<\/span><\/li>\s*<\/ul>/
+        /<ul class="harvest-map">\s*<li><strong>Main result<\/strong> \(<a [^>]*href="#thm-corn-main"[^>]*>Theorem&#xA0;1<\/a>\): A theorem on <span[^>]*>[^<]*x[^<]*<\/span><\/li>\s*<\/ul>/
     );
     assert.doesNotMatch(wheat, /harvest-map/);
     assert.doesNotMatch(corn, /<dt>(Uses|Reviews)</);
