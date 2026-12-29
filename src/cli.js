@@ -9,7 +9,9 @@ Commands:
   init NAME   Set up a new harvests repository in the current folder
   check       Check the harvests, without writing any output
 
-To build the website, run 11ty: `npx eleventy`, or `npx eleventy --serve`.
+To build the website, run 11ty:
+  npx eleventy           Write the site to the folder _site
+  npx eleventy --serve   Serve the site, and update it when a file changes
 `;
 
 // Each command returns the exit code. A command that is only a stub returns 1,
