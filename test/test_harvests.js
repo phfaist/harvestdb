@@ -102,13 +102,13 @@ test('citations of GitHub repositories and of Hexagon articles, with links', asy
     const html = render(zoodb, zoodb.objects.harvest.rice.body);
     const entries = [...html.matchAll(/<li id="citation-\d+">.*?<p[^>]*>(.*?)<\/p>/gs)].map( ([, entry]) => [
         entry.replace(/<a .*/s, '').replace(/<[^>]*>/g, '').trim(),
-        entry.match(/href="([^"]*)"/)?.[1],
+        ...[...entry.matchAll(/<a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map( ([, href, text]) => `${text} ${href}` ),
     ] );
     assert.deepEqual(entries, [
-        ['J. Doe, The Corn Zoo.', 'https://example.org/corn'],
-        ['J. Doe, Dated (2025).', 'https://github.com/zoo/dated'],
-        ['GitHub repository zoo/plain.', 'https://github.com/zoo/plain'],
-        ['J. Doe, (2026).', 'https://hexagonmath.org/2612.04286'],
+        ['J. Doe, The Corn Zoo.', 'URL https://example.org/corn'],
+        ['J. Doe, Dated (2025).', 'URL https://github.com/zoo/dated'],
+        ['GitHub repository zoo/plain.', 'URL https://github.com/zoo/plain'],
+        ['J. Doe, (2026).', 'hexagon:2612.04286 https://hexagonmath.org/2612.04286'],
     ]);
 });
 
