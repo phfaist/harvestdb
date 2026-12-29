@@ -72,6 +72,46 @@ test('citations of other harvests, and those of the configuration', async (t) =>
     );
 });
 
+// The responses to the requests of the test below, by address. Any other address is a 404.
+const RESPONSES = {
+    'https://raw.githubusercontent.com/zoo/corn/HEAD/CITATION.cff':
+        'cff-version: 1.2.0\nmessage: x\ntitle: The Corn Zoo\n'
+        + 'authors: [{family-names: Doe, given-names: Jane}]\nurl: https://example.org/corn\n',
+    'https://raw.githubusercontent.com/zoo/dated/HEAD/CITATION.cff':
+        'cff-version: 1.2.0\nmessage: x\ntitle: Dated\n'
+        + 'authors: [{family-names: Doe, given-names: Jane}]\ndate-released: 2025-03-04\n',
+    'https://api.github.com/repos/zoo/plain':
+        '{"full_name": "zoo/plain", "html_url": "https://github.com/zoo/plain"}',
+    'https://hexagonmath.org/api/query?id_list=2612.04286&max_results=1':
+        '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Corn</title>'
+        + '<id>https://hexagonmath.org/abs/2612.04286v1</id>'
+        + '<published>2026-12-19T10:56:25.000Z</published><updated>2026-12-19T10:56:25.000Z</updated>'
+        + '<author><name>Jane Doe</name></author></entry></feed>',
+};
+
+test('citations of GitHub repositories and of Hexagon articles, with links', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url) => {
+        const body = RESPONSES[String(url)];
+        return new Response(body ?? 'not found', { status: body == null ? 404 : 200 });
+    });
+    const keys = ['github:zoo/corn', 'github:zoo/dated', 'github:zoo/plain', 'hexagon:2612.04286'];
+    const zoodb = await load_harvests(await make_repo(t, [
+        RICE.replace('\\cite{myharvest:corn}', () => keys.map( (key) => `\\cite{${key}}` ).join(' ')),
+    ]));
+
+    const html = render(zoodb, zoodb.objects.harvest.rice.body);
+    const entries = [...html.matchAll(/<li id="citation-\d+">.*?<p[^>]*>(.*?)<\/p>/gs)].map( ([, entry]) => [
+        entry.replace(/<a .*/s, '').replace(/<[^>]*>/g, '').trim(),
+        entry.match(/href="([^"]*)"/)?.[1],
+    ] );
+    assert.deepEqual(entries, [
+        ['J. Doe, The Corn Zoo.', 'https://example.org/corn'],
+        ['J. Doe, Dated (2025).', 'https://github.com/zoo/dated'],
+        ['GitHub repository zoo/plain.', 'https://github.com/zoo/plain'],
+        ['J. Doe, (2026).', 'https://hexagonmath.org/2612.04286'],
+    ]);
+});
+
 test('a reference to a label that does not exist is a warning', async (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     await load_harvests(await make_repo(t, [`${RICE}\\ref{thm:none}\n`, CORN]));

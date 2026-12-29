@@ -142,6 +142,17 @@
             <text macro="year-date"/>
           </group>
         </else-if>
+        <!-- PATCH Dec 2026: software shows its title, and its year if it has a date -->
+        <else-if type="software">
+          <group delimiter=" ">
+            <text variable="title" font-style="italic"/>
+            <choose>
+              <if variable="issued">
+                <text macro="year-date" prefix="(" suffix=")"/>
+              </if>
+            </choose>
+          </group>
+        </else-if>
         <else>
           <group delimiter=" ">
             <choose>

@@ -147,9 +147,9 @@ field.
   are the terms that `defterm` defines.
 - `\cite{PREFIX:ID}` cites another harvest; `flmsharedsettings.yaml` sets the prefix
   (`features.harvest.cite_prefix`), for both the PDFs and the website.
-- `\cite{arXiv:...}`, `\cite{doi:...}`, and `\cite{manual:{...}}` work as in `flm`. The
-  configuration can add prefixes for the website (`citations`), and an extension
-  for `flm`.
+- `\cite{arXiv:...}`, `\cite{doi:...}`, `\cite{hexagon:...}`, `\cite{github:OWNER/REPO}`,
+  and `\cite{manual:{...}}` work as in `flm`. The configuration can add prefixes for the
+  website (`citations`), and an extension for `flm`.
 
 ## FLM in harvests
 
