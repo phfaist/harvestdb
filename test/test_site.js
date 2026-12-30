@@ -218,10 +218,13 @@ test('the filters of a harvest', async (t) => {
     );
 });
 
-// stands for the program `flm`: prints its arguments, or fails for the harvest 1
+// stands for the program `flm`: writes its arguments to the output file, and a record file
+// next to it, or fails for the harvest 1
 const FLM = `#!/bin/sh
 case "$2" in */1/*) echo 'a mistake' >&2; exit 1;; esac
-echo "$@"
+for output; do :; done
+echo "$@" > "$output"
+echo > "$(dirname "$output")/.$(basename "$output").flm-written"
 `;
 
 test('the PDFs, if enabled', async (t) => {
@@ -235,8 +238,37 @@ test('the PDFs, if enabled', async (t) => {
     assert.match(await read('h/corn.html'), /href="\/sub\/h\/corn\/corn\.pdf">PDF</);
     assert.match(
         await read('h/corn/corn.pdf'),
-        /^render .*\/data\/0\/harvest\.flm -p pdf-latex --extensions-dir flmextensions -o -\n$/
+        /^render .*\/data\/0\/harvest\.flm -p pdf-latex --extensions-dir flmextensions -o \/.*-corn\.pdf\n$/
     );
+});
+
+test('each PDF has its own output name, and only the PDFs are published', async (t) => {
+    // LuaLaTeX's font cache ignores the punctuation of the names
+    const ids = ['a-b', 'a_b', 'a.b', 'ab', '-ab'];
+    // `flm` fails for the harvest 1
+    const [first, ...others] = ids.map( (id) => RICE.replace('rice', `'${id}'`).replace(/See.*/, '') );
+    const files = Object.fromEntries(others.map( (text, i) => [`data/${i + 2}/harvest.flm`, text] ));
+    const output_names = async () => {
+        const { code, output, site_dir, read } = await build(t, [first], {
+            files: { 'bin/flm': FLM, ...files }, site: 'site: { pdf: true }',
+        });
+        assert.equal(code, 0, output);
+        const published = await fs.readdir(path.join(site_dir, 'h'), { recursive: true });
+        assert.deepEqual(
+            published.filter( (file) => !file.endsWith('.html') ).sort(),
+            ids.flatMap( (id) => [id, `${id}/${id}.pdf`] ).sort()
+        );
+        const names = [];
+        for (const id of ids) {
+            const output_file = (await read(`h/${id}/${id}.pdf`)).trim().split(' -o ')[1];
+            await assert.rejects(fs.access(path.dirname(output_file))); // no temporary files left
+            names.push(path.basename(output_file));
+        }
+        return names;
+    };
+    const [names, next_names] = await Promise.all([output_names(), output_names()]);
+    assert.equal(new Set(names.map( (name) => name.replace(/[^a-z0-9]/g, '') )).size, ids.length);
+    assert.deepEqual(next_names, names); // `flm` has a cache for each name
 });
 
 test('a PDF that fails is an error of the build', async (t) => {

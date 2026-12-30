@@ -305,6 +305,9 @@ harvest, and links its page to the PDF. It prints a line when each PDF starts, a
 when it is done or has failed. A PDF that fails is an error of the build.
 `--serve` does not build the PDFs: those of the last build remain, if any.
 
+If an extension of the repository provides its own fonts, LuaLaTeX's font cache keeps
+entries for each harvest: about 20 MB with five font files.
+
 Another site builder can use `load_harvests()` and the functions of
 `@phfaist/harvestdb/parts`, which are the filters and shortcodes above.
 
